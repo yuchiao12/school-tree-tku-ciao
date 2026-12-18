@@ -1,0 +1,2345 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>校園樹木數位智慧探險家 | Campus Tree Digital Explorer</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    :root {
+      --primary: #6f4e37;
+      --primary-light: #8d6e63;
+      --primary-soft: #efebe9;
+      --accent: #c28e5b;
+      --accent-soft: #f5ede4;
+      --bg: #f7f3ef;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #e7ded6;
+      --shadow: 0 10px 25px -5px rgba(111, 78, 55, 0.10), 0 4px 10px -2px rgba(82, 55, 38, 0.05);
+      --radius: 16px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Noto Sans TC", "Microsoft JhengHei", -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+
+    /* Header & Nav */
+    header {
+      background: linear-gradient(135deg, #4e342e 0%, #6d4c41 60%, #8d6e63 100%);
+      color: #fff;
+      padding: 18px 24px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.12);
+    }
+    .nav-container {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+    .brand span.badge {
+      background: rgba(255,255,255,0.2);
+      font-size: 0.75rem;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-weight: 500;
+    }
+    nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .section-nav { display: flex; flex-wrap: wrap; gap: 8px; }
+    .nav-btn {
+      background: rgba(255,255,255,0.14);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.25);
+      padding: 8px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      font-weight: 500;
+      transition: all 0.2s;
+    }
+    .nav-btn:hover, .nav-btn.active {
+      background: #fff;
+      color: var(--primary);
+      font-weight: 700;
+    }
+
+    /* Container & Sections */
+    main {
+      max-width: 1200px;
+      margin: 24px auto;
+      padding: 0 20px 60px;
+    }
+    .tab-section { display: none; animation: fadeIn 0.3s ease; }
+    .tab-section.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+    .card {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 24px;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+      margin-bottom: 24px;
+    }
+    .trees-card {
+      background:
+        radial-gradient(circle at 92% 8%, rgba(255, 223, 158, 0.18) 0 42px, transparent 43px),
+        linear-gradient(145deg, #74523d 0%, #60402f 55%, #4d3529 100%);
+      border-color: #4d3529;
+    }
+    .trees-card .section-desc {
+      color: #fff8e9;
+      font-weight: 600;
+      margin-bottom: 18px;
+    }
+    .trees-card {
+      position: relative;
+      overflow: hidden;
+      isolation: isolate;
+      background:
+        radial-gradient(ellipse at 4% 100%, rgba(166, 112, 67, 0.62) 0 16%, transparent 17%),
+        radial-gradient(ellipse at 98% 0%, rgba(194, 142, 91, 0.38) 0 19%, transparent 20%),
+        radial-gradient(circle at 50% 0%, rgba(255, 222, 162, 0.12), transparent 40%),
+        linear-gradient(145deg, #74523d 0%, #60402f 55%, #4d3529 100%);
+    }
+    .tree-page-garden {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0.9;
+    }
+    .tree-garden-decor {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      z-index: 3;
+      pointer-events: none;
+    }
+    .trees-card > .section-desc,
+    .trees-card > .tree-grid {
+      position: relative;
+      z-index: 2;
+    }
+    .tree-card {
+      box-shadow: 0 10px 24px rgba(48, 30, 20, 0.16);
+    }
+    .tree-thumb::after {
+      content: "✿";
+      position: absolute;
+      left: 12px;
+      bottom: 8px;
+      color: rgba(255, 255, 255, 0.82);
+      font-size: 20px;
+      text-shadow: 0 1px 5px rgba(70, 43, 26, 0.25);
+      pointer-events: none;
+    }
+    .garden-flower {
+      position: absolute;
+      line-height: 1;
+      filter: drop-shadow(0 1px 2px rgba(30, 20, 12, 0.22));
+      animation: flower-drift 5s ease-in-out infinite alternate;
+    }
+    .garden-leaf {
+      position: absolute;
+      width: 12px;
+      height: 20px;
+      border-radius: 2px 90% 2px 90%;
+      opacity: 0.78;
+      transform-origin: center;
+      filter: drop-shadow(0 1px 2px rgba(30, 20, 12, 0.18));
+    }
+    .garden-leaf::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 3px;
+      width: 1px;
+      height: 14px;
+      background: rgba(255, 246, 220, 0.6);
+      transform: rotate(-20deg);
+    }
+    @keyframes flower-drift {
+      from { translate: 0 -2px; rotate: -8deg; }
+      to { translate: 0 3px; rotate: 8deg; }
+    }
+    .section-title {
+      font-size: 1.35rem;
+      color: var(--primary);
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .section-desc { color: var(--muted); font-size: 0.95rem; margin-bottom: 20px; }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 10px 18px;
+      border-radius: 10px;
+      border: none;
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.15s, background 0.2s;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary { background: var(--primary-light); color: #fff; }
+    .btn-primary:hover { background: var(--primary); }
+    .btn-accent { background: var(--accent); color: #fff; }
+    .btn-accent:hover { background: #a47148; }
+    .btn-outline { background: #fff; color: var(--primary); border: 1.5px solid var(--primary-light); }
+    .btn-outline:hover { background: var(--primary-soft); }
+
+    /* Hero & Dashboard */
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+      align-items: stretch;
+    }
+    @media (max-width: 850px) { .hero-grid { grid-template-columns: 1fr; } }
+
+    .hero-banner {
+      background:
+        radial-gradient(circle at 82% 18%, rgba(255, 250, 220, 0.95) 0 38px, transparent 39px),
+        radial-gradient(ellipse at 92% 82%, rgba(126, 139, 97, 0.28) 0 18%, transparent 19%),
+        radial-gradient(ellipse at 8% 92%, rgba(183, 93, 53, 0.18) 0 14%, transparent 15%),
+        linear-gradient(135deg, #f9e3c7 0%, #efca96 48%, #dda969 100%);
+      border: 1px solid #c69b70;
+      border-radius: var(--radius);
+      padding: 28px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) minmax(235px, 0.8fr);
+      align-items: center;
+      gap: 10px;
+    }
+    .hero-banner h1 { font-size: 1.75rem; color: var(--primary); margin-bottom: 12px; }
+    .hero-banner { position: relative; min-height: 360px; overflow: hidden; }
+    .hero-garden-decor {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      z-index: 2;
+      pointer-events: none;
+    }
+    .hero-banner::before {
+      content: "";
+      position: absolute;
+      left: -4%;
+      right: -4%;
+      bottom: -34px;
+      height: 150px;
+      background:
+        radial-gradient(ellipse at 8% 100%, #7e8b61 0 58px, transparent 59px),
+        radial-gradient(ellipse at 20% 100%, #aab27d 0 72px, transparent 73px),
+        radial-gradient(ellipse at 39% 100%, #94a06f 0 64px, transparent 65px),
+        radial-gradient(ellipse at 58% 100%, #b7bd88 0 82px, transparent 83px),
+        radial-gradient(ellipse at 78% 100%, #7e8b61 0 70px, transparent 71px),
+        radial-gradient(ellipse at 96% 100%, #aab27d 0 74px, transparent 75px);
+      opacity: 0.78;
+      pointer-events: none;
+    }
+    .hero-banner::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        repeating-linear-gradient(132deg, transparent 0 38px, rgba(183,93,53,.08) 39px 40px),
+        radial-gradient(ellipse at 30% 8%, rgba(255,255,255,.42) 0 2px, transparent 3px),
+        radial-gradient(ellipse at 68% 12%, rgba(255,255,255,.34) 0 2px, transparent 3px);
+      pointer-events: none;
+    }
+    .hero-tree-art {
+      position: absolute;
+      left: 22%;
+      right: auto;
+      bottom: 0;
+      width: min(54%, 520px);
+      height: 300px;
+      z-index: 1;
+      filter: drop-shadow(0 14px 18px rgba(111, 78, 55, 0.16));
+    }
+    .hero-leaf {
+      position: absolute;
+      width: 18px;
+      height: 28px;
+      border-radius: 90% 10% 90% 10%;
+      background: #b75d35;
+      opacity: 0.78;
+      transform: rotate(35deg);
+      z-index: 2;
+      pointer-events: none;
+    }
+    .hero-leaf.gold { background: #d69b45; }
+    .hero-leaf.green { background: #7e8b61; }
+    .hero-leaf.small { width: 11px; height: 17px; }
+    .hero-leaf.large { width: 25px; height: 38px; }
+    .hero-flower {
+      position: absolute;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #fff4ca;
+      box-shadow: 10px 0 #f4b6a0, 5px 8px #fff, -5px 8px #f4b6a0;
+      z-index: 2;
+    }
+    .hero-intro {
+      max-width: 520px;
+      padding: 0;
+      margin-top: -18px;
+      align-self: start;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      backdrop-filter: none;
+      box-shadow: none;
+      position: relative;
+      z-index: 3;
+    }
+    .hero-nav {
+      position: relative;
+      z-index: 4;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      justify-self: end;
+      margin-right: -14px;
+      width: min(100%, 270px);
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+      backdrop-filter: none;
+    }
+    .hero-nav .nav-btn {
+      width: 100%;
+      text-align: left;
+      padding: 9px 12px;
+      border-radius: 12px;
+      font-size: 0.9rem;
+      background: rgba(78, 52, 46, 0.7);
+    }
+    @media (max-width: 850px) {
+      .hero-banner { grid-template-columns: 1fr; min-height: 760px; align-content: start; gap: 14px; }
+      .hero-intro { margin-top: 0; }
+      .hero-nav { justify-self: stretch; margin-right: 0; width: 100%; }
+      .hero-tree-art { width: 72%; left: 14%; right: auto; bottom: -6px; height: 245px; }
+    }
+    .team-credits {
+      position: absolute;
+      left: 28px;
+      bottom: 17px;
+      z-index: 4;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 12px;
+      max-width: 46%;
+      color: #5d4037;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-shadow: 0 1px 5px rgba(255, 249, 238, 0.8);
+    }
+    .team-credits span {
+      padding: 0;
+      border: 0;
+      background: none;
+    }
+    @media (max-width: 850px) {
+      .team-credits { left: 18px; bottom: 10px; max-width: calc(100% - 36px); }
+    }
+
+    .stat-box {
+      background: #fff;
+      border-radius: var(--radius);
+      padding: 24px;
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .progress-wrap {
+      background: #e5e7eb;
+      height: 14px;
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 10px 0 16px;
+    }
+    .progress-bar {
+      height: 100%;
+      width: 30%;
+      background: linear-gradient(90deg, #8d6e63, #c28e5b);
+      transition: width 0.4s ease;
+    }
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      text-align: center;
+      margin-bottom: 16px;
+    }
+    .kpi { background: var(--primary-soft); padding: 12px 8px; border-radius: 12px; }
+    .kpi strong { display: block; font-size: 1.35rem; color: var(--primary); }
+    .kpi span { font-size: 0.8rem; color: var(--muted); }
+
+    /* Timeline */
+    .timeline {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-top: 14px;
+    }
+    @media (max-width: 850px) { .timeline { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 520px) { .timeline { grid-template-columns: 1fr; } }
+    .step-card {
+      background: #fafafa;
+      border: 1px solid var(--border);
+      border-top: 4px solid var(--primary-light);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .step-card .week { font-size: 0.8rem; font-weight: 700; color: var(--accent); }
+    .step-card h4 { margin: 4px 0 6px; color: var(--primary); }
+    .step-card p { font-size: 0.86rem; color: var(--muted); }
+
+    /* Tree Grid */
+    .filter-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+    .filter-btn {
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #fff;
+      cursor: pointer;
+      font-size: 0.88rem;
+    }
+    .filter-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    .tree-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 18px;
+    }
+    .tree-card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      transition: transform 0.2s, box-shadow 0.2s;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+    }
+    .tree-card:hover { transform: translateY(-4px); box-shadow: 0 12px 24px rgba(0,0,0,0.08); }
+    .tree-thumb {
+      height: 135px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+    .tree-thumb-photo {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .tree-modal-photo {
+      display: block;
+      width: 90px;
+      height: 90px;
+      object-fit: cover;
+      border-radius: 8px;
+    }
+    .status-pill {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      font-size: 0.75rem;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-weight: 700;
+    }
+    .status-unlocked { background: #ede0d4; color: #6f4e37; }
+    .status-locked { background: #f3f4f6; color: #4b5563; }
+    .tree-body { padding: 16px; }
+    .tree-body h3 { font-size: 1.12rem; color: var(--primary); margin-bottom: 4px; }
+    .tree-sci { font-size: 0.8rem; color: var(--muted); font-style: italic; margin-bottom: 8px; }
+    .tree-loc { font-size: 0.82rem; color: #374151; background: #f9fafb; padding: 5px 8px; border-radius: 6px; margin-bottom: 12px; }
+    .tree-actions { display: flex; gap: 8px; padding: 0 16px 16px; }
+    .tree-actions .btn { flex: 1; padding: 8px 10px; font-size: 0.84rem; }
+
+    /* GPS Map */
+    .map-layout {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr;
+      gap: 20px;
+    }
+    .map-canvas {
+      position: relative;
+      height: min(70vh, 640px);
+      min-height: 360px;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 2px solid #d7ccc8;
+      background: #e7d8c5;
+    }
+    .map-left-column { min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+    .map-location-image {
+      display: block;
+      width: 100%;
+      height: auto;
+      max-height: 360px;
+      object-fit: contain;
+      object-position: center top;
+      border: 1px solid #d7ccc8;
+      border-radius: 14px;
+      background: #fff;
+    }
+    @media (max-width: 850px) {
+      .map-layout { grid-template-columns: 1fr; }
+      .map-canvas { height: min(62vh, 540px); min-height: 320px; }
+      .map-location-image { max-height: 320px; }
+    }
+    .map-canvas .leaflet-container { width: 100%; height: 100%; font: inherit; }
+    .leaflet-tooltip.map-region-tooltip {
+      padding: 2px 6px;
+      border: 0;
+      border-radius: 5px;
+      background: rgba(25, 30, 34, 0.8);
+      color: #fff;
+      font-weight: 700;
+      box-shadow: none;
+    }
+    .campus-map-image {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: fill;
+      pointer-events: none;
+    }
+    .gps-user-icon {
+      width: 22px;
+      height: 22px;
+      border: 3px solid #fff;
+      border-radius: 50%;
+      background: #1677ff;
+      box-shadow: 0 1px 6px rgba(0, 0, 0, 0.55);
+    }
+    .tree-region-marker {
+      display: block;
+      font-size: 25px;
+      line-height: 28px;
+      text-align: center;
+      filter: drop-shadow(0 1px 2px #fff);
+    }
+    .map-region-list { display: grid; gap: 8px; }
+    .map-region-item {
+      padding: 9px 11px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.07);
+    }
+    .map-region-item strong { display: block; color: #f2e9db; }
+    .map-region-item span { color: #c9bcb4; font-size: 0.8rem; }
+    .page-garden-decor {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0.88;
+    }
+    canvas.page-garden-decor { width: 100%; height: 100%; }
+    .page-garden-item {
+      position: absolute;
+      line-height: 1;
+      filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.22));
+      animation: page-garden-fall 6s ease-in-out infinite alternate;
+      will-change: transform;
+    }
+    @keyframes page-garden-fall {
+      from { translate: 0 -4px; rotate: -10deg; }
+      to { translate: 7px 22px; rotate: 12deg; }
+    }
+    .map-theme-card,
+    #tab-quiz .quiz-theme-card,
+    #tab-worksheet .worksheet-theme-card {
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
+    }
+    .map-theme-card {
+      background:
+        radial-gradient(ellipse at 2% 5%, rgba(109, 91, 82, 0.36), transparent 28%),
+        radial-gradient(ellipse at 98% 95%, rgba(61, 58, 68, 0.5), transparent 30%),
+        linear-gradient(140deg, #101113 0%, #201e20 52%, #090a0c 100%);
+      border-color: #353236;
+    }
+    .map-theme-card > :not(.page-garden-decor),
+    #tab-quiz .quiz-theme-card > :not(.page-garden-decor),
+    #tab-worksheet .worksheet-theme-card > :not(.page-garden-decor) {
+      position: relative;
+      z-index: 1;
+    }
+    .map-theme-card .map-theme-header p { color: #f2e9db !important; }
+    .map-theme-card .map-layout > div:last-child {
+      background: linear-gradient(145deg, #242326, #171719) !important;
+      border-color: #48464a !important;
+      color: #f2edf1;
+    }
+    .map-theme-card .map-layout > div:last-child h3 { color: #e6c6a9 !important; }
+    .map-theme-card #gps-readout {
+      background: rgba(255, 255, 255, 0.08) !important;
+      border-color: rgba(255, 255, 255, 0.18) !important;
+      color: #f5eee7;
+    }
+    .map-theme-card #gps-readout span { color: #c9bcb4 !important; }
+    .map-region-item.active { background: rgba(255, 255, 255, 0.16); }
+    .map-theme-card #radar-alert {
+      background: rgba(153, 113, 81, 0.2) !important;
+      color: #f1d8bd !important;
+    }
+
+    /* Quiz Game */
+    .quiz-box { max-width: 1080px; margin: 0 auto; }
+    #tab-quiz {
+      padding: 18px;
+      border-radius: 24px;
+      background: #f5f0e4;
+    }
+    #tab-quiz .quiz-theme-card {
+      background: #f5f0e4;
+      border-color: #e0d7c6;
+      color: #203d4b;
+    }
+    #tab-quiz .quiz-theme-card .section-desc { color: #405f6b; }
+    #tab-quiz .quiz-theme-card #quiz-progress { color: #31566a; }
+    #tab-quiz .quiz-columns {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(230px, 0.65fr);
+      align-items: start;
+      gap: 16px;
+    }
+    @media (max-width: 760px) {
+      #tab-quiz .quiz-columns { grid-template-columns: 1fr; }
+    }
+    #tab-quiz .quiz-theme-card #quiz-play-area {
+      padding: 16px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, rgba(24, 72, 117, 0.9), rgba(30, 104, 151, 0.9));
+      color: #f4fbff;
+      border: 1px solid rgba(220, 242, 255, 0.48);
+      border-bottom: 5px solid rgba(7, 35, 57, 0.58);
+      box-shadow: 0 32px 50px rgba(12, 49, 77, 0.46), 0 12px 20px rgba(9, 40, 65, 0.3), inset 0 2px 0 rgba(255, 255, 255, 0.48), inset 0 -4px 0 rgba(8, 38, 61, 0.4);
+    }
+    #tab-quiz .quiz-hint-panel {
+      min-height: 190px;
+      padding: 18px;
+      border: 1px solid #b8d5e4;
+      border-radius: 16px;
+      background: linear-gradient(145deg, #e8f4fa, #d6eaf4);
+      color: #274c60;
+      box-shadow: 0 8px 18px rgba(49, 90, 112, 0.1);
+    }
+    #tab-quiz .quiz-map-image {
+      display: block;
+      width: 100%;
+      height: auto;
+      margin: 18px auto 0;
+      border-radius: 10px;
+      object-fit: contain;
+    }
+    #tab-quiz .quiz-hint-panel h3 { margin-bottom: 10px; color: #285d78; }
+    #tab-quiz .quiz-hint-panel p { font-size: 0.95rem; }
+    #tab-quiz .quiz-hint-note { margin-top: 16px; color: #5f7e8e; font-size: 0.8rem !important; }
+    #tab-quiz .quiz-theme-card #quiz-play-area #quiz-progress { color: #eef8ff; }
+    #tab-quiz .quiz-theme-card #quiz-play-area > div:nth-child(2) {
+      background: linear-gradient(135deg, rgba(34, 96, 142, 0.86), rgba(40, 116, 160, 0.88)) !important;
+      border-color: rgba(215, 241, 229, 0.45) !important;
+      border-bottom: 4px solid rgba(5, 35, 57, 0.38) !important;
+      color: #f4fbf7;
+      box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.4), 0 18px 28px rgba(8, 39, 64, 0.38), 0 4px 0 rgba(5, 35, 57, 0.3);
+    }
+    #tab-quiz .quiz-theme-card #quiz-tag {
+      background: rgba(255, 255, 255, 0.16) !important;
+      color: #f4fbf7 !important;
+    }
+    #tab-quiz .quiz-theme-card #quiz-question { color: #fff; }
+    #tab-quiz .quiz-theme-card .option-btn {
+      background: rgba(215, 239, 230, 0.12);
+      border-color: rgba(207, 235, 225, 0.45);
+      color: #f5fbf8;
+      box-shadow: 0 8px 0 rgba(8, 39, 64, 0.48), 0 14px 22px rgba(5, 37, 61, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    }
+    #tab-quiz .quiz-theme-card .option-btn:hover {
+      background: rgba(111, 190, 165, 0.28);
+      border-color: #a7ddc9;
+      transform: translateY(-5px);
+      box-shadow: 0 11px 0 rgba(8, 39, 64, 0.48), 0 18px 26px rgba(5, 37, 61, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+    }
+    #tab-quiz .quiz-theme-card .option-btn:active {
+      transform: translateY(5px);
+      box-shadow: 0 2px 0 rgba(8, 39, 64, 0.48), 0 4px 8px rgba(5, 37, 61, 0.2), inset 0 2px 3px rgba(5, 37, 61, 0.22);
+    }
+    #tab-quiz .quiz-theme-card .option-btn.correct {
+      background: #d1f0dc;
+      border-color: #6abd91;
+      color: #174b37;
+    }
+    #tab-quiz .quiz-theme-card .option-btn.wrong {
+      background: #f8d7dc;
+      border-color: #e88b98;
+      color: #672e3b;
+    }
+    #tab-quiz .quiz-theme-card .cert-card {
+      background: linear-gradient(135deg, #c5e5d4, #e8c86d 90%);
+      border-color: #9dc9b3;
+      color: #173c3d;
+    }
+    #tab-quiz .quiz-theme-card .cert-card h2,
+    #tab-quiz .quiz-theme-card .cert-card p { color: #173c3d !important; }
+    .quiz-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; font-weight: 600; }
+    .option-btn {
+      display: block;
+      width: 100%;
+      text-align: left;
+      padding: 13px 16px;
+      margin-bottom: 10px;
+      border-radius: 10px;
+      border: 1.5px solid var(--border);
+      background: #fff;
+      font-size: 0.96rem;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .option-btn:hover { border-color: var(--primary-light); background: var(--primary-soft); }
+    .option-btn.correct { background: #ede0d4; border-color: #8d6e63; color: #5d4037; font-weight: 700; }
+    .option-btn.wrong { background: #fee2e2; border-color: #dc2626; color: #7f1d1d; }
+
+    .cert-card {
+      background: linear-gradient(135deg, #fbf7f2 0%, #f5ede4 100%);
+      border: 3px double #a47148;
+      border-radius: 16px;
+      padding: 28px;
+      text-align: center;
+      margin-top: 20px;
+    }
+
+    /* Worksheet */
+    .ws-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(260px, 0.65fr); gap: 22px; }
+    @media (max-width: 850px) { .ws-grid { grid-template-columns: 1fr; } }
+    #tab-worksheet {
+      padding: 18px;
+      border-radius: 24px;
+      background: #fff;
+    }
+    #tab-worksheet .worksheet-theme-card {
+      background: #fff;
+      border-color: #d7e2e8;
+      color: #293d49;
+      font-weight: 900;
+    }
+    #tab-worksheet .worksheet-theme-card .section-desc,
+    #tab-worksheet .worksheet-theme-card .form-group label { color: #354e5b; }
+    #tab-worksheet .worksheet-theme-card .section-desc,
+    #tab-worksheet .ws-grid > form .form-group label,
+    #tab-worksheet .ws-grid > form .form-control,
+    #tab-worksheet .ws-grid > form .stars,
+    #tab-worksheet .ws-grid > form button[type="submit"] {
+      font-weight: 900;
+    }
+    #tab-worksheet .ws-grid > form .form-control::placeholder { font-weight: 900; }
+    #tab-worksheet .ws-grid > form select option { font-weight: 900; }
+    #tab-worksheet .worksheet-side-panels {
+      display: grid;
+      gap: 12px;
+      align-content: start;
+    }
+    #tab-worksheet .worksheet-side-panel {
+      background: linear-gradient(145deg, #fbfdff 0%, #e4eff4 58%, #d7e6ec 100%);
+      border: 1px solid #bfd1da;
+      border-bottom: 6px solid #829fac;
+      border-radius: 14px;
+      padding: 14px;
+      color: #293d49;
+      box-shadow: 0 5px 0 rgba(63, 97, 111, 0.14), 0 18px 28px rgba(35, 71, 90, 0.2), inset 0 2px 0 rgba(255, 255, 255, 0.96), inset 0 -2px 0 rgba(65, 98, 114, 0.12);
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+    }
+    #tab-worksheet .worksheet-side-panel:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 7px 0 rgba(63, 97, 111, 0.16), 0 24px 34px rgba(35, 71, 90, 0.25), inset 0 2px 0 rgba(255, 255, 255, 1), inset 0 -2px 0 rgba(65, 98, 114, 0.12);
+    }
+    #tab-worksheet .worksheet-checklist-panel { min-height: 190px; }
+    #tab-worksheet .worksheet-reminder-panel { min-height: 270px; }
+    #tab-worksheet .worksheet-side-panel h3 {
+      margin: 0 0 12px;
+      color: #294b5b;
+      font-size: 0.98rem;
+      font-weight: 900;
+      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.9);
+    }
+    #tab-worksheet .worksheet-checklist {
+      display: grid;
+      gap: 10px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    #tab-worksheet .worksheet-checklist li {
+      display: flex;
+      gap: 8px;
+      padding: 8px 10px;
+      border: 1px solid #d2e0e6;
+      border-bottom: 3px solid #b1c6d0;
+      border-radius: 9px;
+      background: linear-gradient(145deg, #fff, #edf4f7);
+      box-shadow: 0 4px 8px rgba(47, 82, 98, 0.1), inset 0 1px 0 #fff;
+      line-height: 1.55;
+    }
+    #tab-worksheet .worksheet-checklist-mark {
+      flex: 0 0 auto;
+      color: #526a76;
+      font-weight: 900;
+    }
+    #tab-worksheet .worksheet-reminder-panel p {
+      margin: 0 0 12px;
+      padding: 10px 11px;
+      border: 1px solid #d2e0e6;
+      border-left: 4px solid #91afbd;
+      border-radius: 9px;
+      background: linear-gradient(145deg, #fff, #edf4f7);
+      box-shadow: 0 4px 8px rgba(47, 82, 98, 0.1), inset 0 1px 0 #fff;
+      line-height: 1.65;
+    }
+    #tab-worksheet .worksheet-reminder-panel p:last-child { margin-bottom: 0; }
+    #tab-worksheet .worksheet-reminder-panel strong {
+      color: #294b5b;
+      font-weight: 900;
+    }
+    .form-group { margin-bottom: 14px; }
+    .form-group label { display: block; font-weight: 600; margin-bottom: 6px; font-size: 0.92rem; }
+    .form-control {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid #d1d5db;
+      font-size: 0.95rem;
+      font-family: inherit;
+    }
+    .stars { display: flex; gap: 6px; font-size: 1.6rem; cursor: pointer; color: #d1d5db; }
+    .stars span.active { color: #c28e5b; }
+
+
+    /* Modal */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.55);
+      z-index: 200;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      background: #fff;
+      border-radius: 18px;
+      max-width: 680px;
+      width: 100%;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 24px;
+      position: relative;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.25);
+      background:
+        radial-gradient(circle at 94% 96%, rgba(193, 142, 91, 0.12) 0 38px, transparent 39px),
+        radial-gradient(circle at 3% 7%, rgba(126, 139, 97, 0.11) 0 30px, transparent 31px),
+        linear-gradient(145deg, #fffdf9 0%, #f7efe5 100%);
+    }
+    .modal-close {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      background: #f3f4f6;
+      border: none;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      font-size: 1.1rem;
+      cursor: pointer;
+    }
+    .id-card-split {
+      display: grid;
+      grid-template-columns: 1.2fr 0.8fr;
+      gap: 16px;
+      margin-top: 14px;
+    }
+    @media (max-width: 640px) { .id-card-split { grid-template-columns: 1fr; } }
+    .hang-tag {
+      background: #fbf7f2;
+      border: 2px dashed #c28e5b;
+      border-radius: 14px;
+      padding: 16px;
+      text-align: center;
+    }
+    .tree-mini-forest {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      overflow: hidden;
+      border-radius: 18px;
+      pointer-events: none;
+    }
+    .mini-tree {
+      position: absolute;
+      display: block;
+      width: 18px;
+      height: 27px;
+      opacity: 0.48;
+    }
+    .mini-tree::before {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 2px;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--tree-color, #8d6e63);
+      box-shadow: -4px 4px 0 -1px var(--tree-color, #8d6e63), 4px 4px 0 -1px var(--tree-color, #8d6e63);
+      transform: translateX(-50%);
+    }
+    .mini-tree::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      bottom: 2px;
+      width: 2px;
+      height: 9px;
+      border-radius: 2px;
+      background: #795548;
+      transform: translateX(-50%);
+    }
+    .modal-box { isolation: isolate; }
+    .tree-modal-forest {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      overflow: hidden;
+      border-radius: 18px;
+      pointer-events: none;
+    }
+    #modal-content {
+      position: relative;
+      z-index: 2;
+    }
+    .modal-close { z-index: 3; }
+    .tree-detail-story {
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(135deg, #fbf7f1 0%, #efe2d2 100%);
+      border: 1px solid #dfcbbb;
+      border-radius: 14px;
+      padding: 16px 18px;
+    }
+    .tree-detail-story::before {
+      content: "♧";
+      position: absolute;
+      right: 12px;
+      bottom: -22px;
+      color: rgba(111, 78, 55, 0.11);
+      font-size: 74px;
+      transform: rotate(-12deg);
+    }
+    .tree-detail-story::after {
+      content: "✿  ·  ❧  ·  ✿";
+      display: block;
+      margin-top: 12px;
+      color: #b17a55;
+      font-size: 0.82rem;
+      letter-spacing: 7px;
+      text-align: right;
+      opacity: 0.72;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="nav-container">
+    <div class="brand">
+      🌿 校園樹木數位智慧探險家
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- 1. 首頁 -->
+  <section id="tab-home" class="tab-section active">
+    <div class="hero-grid">
+      <div class="hero-banner">
+        <div id="home-garden-decor" class="hero-garden-decor" aria-hidden="true"></div>
+        <div class="hero-intro">
+          <h1>走進校園自然現場，掃描每棵樹的數位故事</h1>
+        </div>
+        <div class="team-credits" aria-label="專案成員">
+          <span>楊慈秀 413730762</span>
+          <span>黃子庭 413730648</span>
+          <span>張祉妍 413730333</span>
+          <span>王禹喬 413730820</span>
+        </div>
+        <svg class="hero-tree-art" viewBox="0 0 520 300" role="img" aria-label="校園楓葉與樹木插圖">
+          <ellipse cx="258" cy="278" rx="248" ry="16" fill="#9a7052" opacity=".22"/>
+
+          <g>
+            <path d="M85 268 C82 224 84 184 88 142" fill="none" stroke="#70412f" stroke-width="13" stroke-linecap="round"/>
+            <path d="M88 184 L48 153 M88 169 L122 138 M87 210 L55 195" fill="none" stroke="#70412f" stroke-width="6" stroke-linecap="round"/>
+            <circle cx="54" cy="145" r="42" fill="#b75d35"/>
+            <circle cx="95" cy="125" r="48" fill="#d69b45"/>
+            <circle cx="132" cy="158" r="38" fill="#c96e3b"/>
+            <circle cx="80" cy="170" r="45" fill="#a84f32"/>
+          </g>
+
+          <g>
+            <path d="M180 270 C178 220 184 180 192 130" fill="none" stroke="#5d4037" stroke-width="16" stroke-linecap="round"/>
+            <path d="M190 176 L150 145 M190 158 L228 126 M185 218 L145 198" fill="none" stroke="#795548" stroke-width="7" stroke-linecap="round"/>
+            <circle cx="146" cy="138" r="52" fill="#d69b45"/>
+            <circle cx="194" cy="118" r="60" fill="#b75d35"/>
+            <circle cx="235" cy="148" r="48" fill="#c28e5b"/>
+            <circle cx="188" cy="173" r="54" fill="#dc9a48"/>
+          </g>
+
+          <g>
+            <path d="M312 270 C308 225 314 184 320 142" fill="none" stroke="#70412f" stroke-width="14" stroke-linecap="round"/>
+            <path d="M318 184 L280 152 M318 168 L355 136 M314 220 L278 205" fill="none" stroke="#70412f" stroke-width="6" stroke-linecap="round"/>
+            <circle cx="278" cy="146" r="46" fill="#7e8b61"/>
+            <circle cx="320" cy="128" r="54" fill="#a47148"/>
+            <circle cx="363" cy="157" r="43" fill="#b75d35"/>
+            <circle cx="316" cy="174" r="52" fill="#c28e5b"/>
+          </g>
+
+          <g>
+            <path d="M420 270 C418 238 421 208 424 178" fill="none" stroke="#5d4037" stroke-width="10" stroke-linecap="round"/>
+            <circle cx="398" cy="174" r="33" fill="#dc9a48"/>
+            <circle cx="432" cy="158" r="38" fill="#b75d35"/>
+            <circle cx="454" cy="184" r="31" fill="#d69b45"/>
+            <circle cx="420" cy="198" r="34" fill="#7e8b61"/>
+          </g>
+
+          <g>
+            <path d="M20 270 C20 244 22 224 24 205" fill="none" stroke="#70412f" stroke-width="7" stroke-linecap="round"/>
+            <circle cx="24" cy="198" r="26" fill="#d69b45"/>
+            <circle cx="6" cy="208" r="18" fill="#b75d35"/>
+            <circle cx="40" cy="212" r="20" fill="#7e8b61"/>
+          </g>
+          <g>
+            <path d="M470 270 C470 250 472 232 475 214" fill="none" stroke="#70412f" stroke-width="7" stroke-linecap="round"/>
+            <circle cx="475" cy="207" r="29" fill="#c96e3b"/>
+            <circle cx="452" cy="215" r="21" fill="#d69b45"/>
+            <circle cx="492" cy="220" r="20" fill="#a84f32"/>
+          </g>
+          <g>
+            <path d="M232 273 C232 254 234 238 238 220" fill="none" stroke="#70412f" stroke-width="6" stroke-linecap="round"/>
+            <circle cx="238" cy="214" r="24" fill="#f0b85a"/>
+            <circle cx="218" cy="224" r="17" fill="#7e8b61"/>
+            <circle cx="252" cy="226" r="18" fill="#b75d35"/>
+          </g>
+          <g>
+            <path d="M390 272 C390 252 392 238 396 222" fill="none" stroke="#70412f" stroke-width="6" stroke-linecap="round"/>
+            <circle cx="396" cy="216" r="22" fill="#d69b45"/>
+            <circle cx="379" cy="225" r="16" fill="#c96e3b"/>
+            <circle cx="408" cy="228" r="17" fill="#7e8b61"/>
+          </g>
+
+          <g fill="#f7d89a" opacity=".9">
+            <ellipse cx="92" cy="112" rx="13" ry="6" transform="rotate(-30 92 112)"/>
+            <ellipse cx="178" cy="96" rx="14" ry="7" transform="rotate(28 178 96)"/>
+            <ellipse cx="300" cy="116" rx="13" ry="6" transform="rotate(-20 300 116)"/>
+            <ellipse cx="431" cy="150" rx="11" ry="5" transform="rotate(35 431 150)"/>
+          </g>
+        </svg>
+
+        <span class="hero-leaf large" style="left:54%; top:16%; transform:rotate(-18deg);"></span>
+        <span class="hero-leaf gold" style="left:62%; top:8%; transform:rotate(48deg);"></span>
+        <span class="hero-leaf small green" style="left:72%; top:36%; transform:rotate(-42deg);"></span>
+        <span class="hero-leaf" style="right:4%; top:14%; transform:rotate(25deg);"></span>
+        <span class="hero-leaf large gold" style="left:48%; bottom:10%; transform:rotate(72deg);"></span>
+        <span class="hero-leaf small" style="right:15%; bottom:12%; transform:rotate(-58deg);"></span>
+        <span class="hero-leaf gold small" style="left:57%; bottom:28%; transform:rotate(18deg);"></span>
+        <span class="hero-leaf small green" style="left:44%; top:22%; transform:rotate(52deg);"></span>
+        <span class="hero-leaf large gold" style="right:28%; top:20%; transform:rotate(-28deg);"></span>
+        <span class="hero-leaf" style="right:8%; bottom:32%; transform:rotate(75deg);"></span>
+        <span class="hero-leaf small gold" style="left:68%; bottom:8%; transform:rotate(-12deg);"></span>
+        <span class="hero-leaf large" style="left:38%; bottom:18%; transform:rotate(118deg);"></span>
+        <span class="hero-leaf small green" style="left:74%; top:54%; transform:rotate(42deg);"></span>
+        <span class="hero-leaf gold" style="right:19%; bottom:18%; transform:rotate(-72deg);"></span>
+        <span class="hero-leaf small" style="left:52%; bottom:5%; transform:rotate(62deg);"></span>
+        <span class="hero-flower" style="left:43%; bottom:7%;"></span>
+        <span class="hero-flower" style="right:33%; bottom:7%; transform:scale(.75);"></span>
+        <span class="hero-flower" style="right:8%; bottom:19%; transform:scale(.6);"></span>
+        <nav id="main-nav" class="hero-nav" aria-label="主要導覽">
+          <button class="nav-btn active" data-tab="home" onclick="switchTab('home', this)">首頁</button>
+          <button class="nav-btn" data-tab="trees" onclick="switchTab('trees', this)">10大樹木數位身分證</button>
+          <button class="nav-btn" data-tab="map" onclick="switchTab('map', this)">GPS 互動尋寶地圖</button>
+          <button class="nav-btn" data-tab="quiz" onclick="switchTab('quiz', this)">闖關</button>
+          <button class="nav-btn" data-tab="worksheet" onclick="switchTab('worksheet', this)">數位學習單與票選</button>
+        </nav>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. 10大樹木數位身分證 -->
+  <section id="tab-trees" class="tab-section">
+    <div class="card trees-card">
+      <div id="tree-garden-decor" class="tree-garden-decor" aria-hidden="true"></div>
+      <svg class="tree-page-garden" viewBox="0 0 1200 760" preserveAspectRatio="none" aria-hidden="true">
+        <g fill="none" stroke="#d9a66c" stroke-width="5" stroke-linecap="round" opacity=".35">
+          <path d="M0 620 C115 560 58 470 150 420 C205 390 160 325 226 280"/>
+          <path d="M1200 145 C1090 190 1168 280 1060 330 C1004 356 1030 432 960 470"/>
+          <path d="M0 120 C88 148 74 220 145 242"/>
+          <path d="M1200 650 C1115 600 1125 540 1050 515"/>
+        </g>
+        <g fill="#e0aa63" opacity=".45">
+          <ellipse cx="70" cy="570" rx="26" ry="11" transform="rotate(-38 70 570)"/>
+          <ellipse cx="115" cy="506" rx="28" ry="12" transform="rotate(32 115 506)"/>
+          <ellipse cx="151" cy="435" rx="25" ry="11" transform="rotate(-42 151 435)"/>
+          <ellipse cx="190" cy="350" rx="28" ry="12" transform="rotate(34 190 350)"/>
+          <ellipse cx="1130" cy="208" rx="27" ry="12" transform="rotate(-35 1130 208)"/>
+          <ellipse cx="1080" cy="282" rx="25" ry="11" transform="rotate(42 1080 282)"/>
+          <ellipse cx="1030" cy="356" rx="29" ry="12" transform="rotate(-32 1030 356)"/>
+          <ellipse cx="980" cy="438" rx="25" ry="11" transform="rotate(36 980 438)"/>
+          <ellipse cx="75" cy="160" rx="17" ry="8" transform="rotate(30 75 160)"/>
+          <ellipse cx="1120" cy="600" rx="18" ry="8" transform="rotate(-28 1120 600)"/>
+          <ellipse cx="320" cy="95" rx="16" ry="7" transform="rotate(-42 320 95)"/>
+          <ellipse cx="850" cy="670" rx="18" ry="8" transform="rotate(36 850 670)"/>
+          <ellipse cx="780" cy="120" rx="14" ry="6" transform="rotate(25 780 120)"/>
+          <ellipse cx="400" cy="680" rx="16" ry="7" transform="rotate(-30 400 680)"/>
+        </g>
+        <g fill="#c36d4b" opacity=".48">
+          <ellipse cx="38" cy="650" rx="21" ry="9" transform="rotate(38 38 650)"/>
+          <ellipse cx="177" cy="470" rx="20" ry="9" transform="rotate(50 177 470)"/>
+          <ellipse cx="1105" cy="365" rx="22" ry="10" transform="rotate(-42 1105 365)"/>
+          <ellipse cx="1000" cy="565" rx="19" ry="8" transform="rotate(45 1000 565)"/>
+          <ellipse cx="250" cy="170" rx="18" ry="8" transform="rotate(35 250 170)"/>
+          <ellipse cx="920" cy="110" rx="20" ry="9" transform="rotate(-40 920 110)"/>
+        </g>
+        <g opacity=".62">
+          <g transform="translate(78 285)">
+            <circle cx="0" cy="-12" r="10" fill="#f3c7a2"/><circle cx="12" cy="-3" r="10" fill="#f6d8a8"/>
+            <circle cx="8" cy="11" r="10" fill="#f3c7a2"/><circle cx="-8" cy="11" r="10" fill="#f6d8a8"/>
+            <circle cx="-12" cy="-3" r="10" fill="#f3c7a2"/><circle r="5" fill="#b87948"/>
+          </g>
+          <g transform="translate(1120 510) scale(1.25)">
+            <circle cx="0" cy="-12" r="10" fill="#f6d8a8"/><circle cx="12" cy="-3" r="10" fill="#f3c7a2"/>
+            <circle cx="8" cy="11" r="10" fill="#f6d8a8"/><circle cx="-8" cy="11" r="10" fill="#f3c7a2"/>
+            <circle cx="-12" cy="-3" r="10" fill="#f6d8a8"/><circle r="5" fill="#b87948"/>
+          </g>
+          <g transform="translate(1020 120) scale(.8)">
+            <circle cx="0" cy="-12" r="10" fill="#fff0c8"/><circle cx="12" cy="-3" r="10" fill="#f6d8a8"/>
+            <circle cx="8" cy="11" r="10" fill="#fff0c8"/><circle cx="-8" cy="11" r="10" fill="#f6d8a8"/>
+            <circle cx="-12" cy="-3" r="10" fill="#fff0c8"/><circle r="5" fill="#b87948"/>
+          </g>
+          <g transform="translate(170 665) scale(.72)">
+            <circle cx="0" cy="-12" r="10" fill="#fff0c8"/><circle cx="12" cy="-3" r="10" fill="#f3c7a2"/>
+            <circle cx="8" cy="11" r="10" fill="#fff0c8"/><circle cx="-8" cy="11" r="10" fill="#f3c7a2"/>
+            <circle cx="-12" cy="-3" r="10" fill="#fff0c8"/><circle r="5" fill="#b87948"/>
+          </g>
+        </g>
+        <g fill="#f1d49a" opacity=".7">
+          <circle cx="275" cy="320" r="3"/><circle cx="330" cy="540" r="4"/><circle cx="420" cy="210" r="3"/>
+          <circle cx="720" cy="250" r="4"/><circle cx="835" cy="420" r="3"/><circle cx="680" cy="610" r="4"/>
+          <circle cx="540" cy="110" r="3"/><circle cx="930" cy="650" r="3"/><circle cx="330" cy="720" r="3"/>
+        </g>
+      </svg>
+      <p class="section-desc">點擊任一樹木查看詳細生態檔案。</p>
+      <div class="tree-grid" id="tree-grid"></div>
+    </div>
+  </section>
+
+  <!-- 3. GPS 互動尋寶地圖 -->
+  <section id="tab-map" class="tab-section">
+    <div class="card map-theme-card">
+      <div class="map-theme-header" style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px;">
+        <div>
+          <p style="color:var(--muted); font-size:0.9rem;">衛星地圖可縮放、拖曳；即時定位會隨你移動。</p>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button class="btn btn-primary" id="btn-gps-watch" onclick="useRealGPS()">📡 啟動即時定位</button>
+        </div>
+      </div>
+
+      <div class="map-layout">
+        <div class="map-left-column">
+          <div class="map-canvas" id="map-canvas" role="application" aria-label="淡江大學淡水校園互動衛星地圖"></div>
+          <img class="map-location-image" src="tree-location.webp" alt="淡江大學校園建築與樹木位置圖" />
+        </div>
+
+        <div class="map-info-panel" style="background:#f9fafb; border:1px solid var(--border); border-radius:14px; padding:18px; display:flex; flex-direction:column; justify-content:space-between;">
+          <div>
+            <h3 style="color:var(--primary); margin-bottom:8px;">📡 即時定位與校園區域</h3>
+            <p id="gps-readout" style="font-size:0.86rem; background:#fff; padding:10px; border-radius:8px; border:1px solid var(--border); margin-bottom:14px;">
+              點選「GPS 互動尋寶地圖」分頁以啟動定位；瀏覽器會詢問是否允許讀取位置。
+            </p>
+            <h4 style="font-size:0.95rem; margin-bottom:8px;">校園區域與樹木</h4>
+            <div id="map-region-list" class="map-region-list"></div>
+          </div>
+          <div id="radar-alert" style="margin-top:14px; padding:10px 12px; border-radius:8px; background:var(--primary-soft); color:var(--primary); font-size:0.85rem; font-weight:600;">
+            🌿 校園樹木依所在區域列出，定位會持續跟隨你。
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. 尋寶闖關遊戲 -->
+  <section id="tab-quiz" class="tab-section">
+    <div class="card quiz-box quiz-theme-card">
+      <div class="page-garden-decor" id="quiz-garden-decor" aria-hidden="true"></div>
+      <p class="section-desc">結合現場觀察與數位身分證冷知識，共 8 道關卡。</p>
+
+      <div class="quiz-columns" id="quiz-columns">
+        <div id="quiz-play-area">
+          <div class="quiz-header">
+            <span id="quiz-progress">第 1 / 8 題</span>
+          </div>
+          <div style="background:#f8fafc; border:1px solid var(--border); border-radius:12px; padding:18px; margin-bottom:16px;">
+            <span id="quiz-tag" style="font-size:0.78rem; background:var(--primary-soft); color:var(--primary); padding:3px 9px; border-radius:999px; font-weight:700;"></span>
+            <h3 id="quiz-question" style="margin-top:10px; font-size:1.12rem;"></h3>
+          </div>
+          <div id="quiz-options"></div>
+          <div id="quiz-feedback" style="display:none; margin-top:12px; padding:12px; border-radius:10px; font-size:0.92rem;"></div>
+          <div style="margin-top:16px; text-align:right;">
+            <button class="btn btn-primary" id="btn-next-q" style="display:none;" onclick="nextQuestion()">下一題 ➔</button>
+          </div>
+        </div>
+
+        <div>
+          <aside class="quiz-hint-panel" aria-live="polite">
+            <h3>🧭 本題提示</h3>
+            <p id="quiz-hint"></p>
+            <p class="quiz-hint-note">先想想樹木特徵，再選擇最適合的答案。</p>
+          </aside>
+          <img class="quiz-map-image" src="闖關卡Image.png" alt="校園樹木闖關地圖" />
+        </div>
+      </div>
+
+      <div id="quiz-result-area" style="display:none;">
+        <div class="cert-card">
+          <div style="font-size:2.2rem;">🏆</div>
+          <h2 style="color:#6f4e37; margin:6px 0;">校園樹木數位智慧探險家認證</h2>
+          <p style="color:#5d4037; font-size:0.92rem;">茲證明探險員完成校園生態走讀與數位闖關挑戰</p>
+          <div style="margin:14px auto; max-width:300px;">
+            <input type="text" id="cert-name-input" class="form-control" placeholder="輸入你的姓名產生專屬獎狀" oninput="updateCertName()" style="text-align:center; font-weight:700;" />
+          </div>
+          <h3 id="cert-display-name" style="font-size:1.5rem; color:var(--primary); margin:8px 0;">王禹喬 同學</h3>
+          <p style="font-size:0.8rem; color:#5d4037;">發證單位：校園樹木數位智慧探險家專案團隊（W15 教學實驗）</p>
+        </div>
+        <div style="text-align:center; margin-top:16px;">
+          <button class="btn btn-outline" onclick="restartQuiz()">🔄 重新挑戰一次</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. 數位學習單與票選 -->
+  <section id="tab-worksheet" class="tab-section">
+    <div class="card worksheet-theme-card">
+      <canvas class="page-garden-decor" id="worksheet-garden-decor" aria-hidden="true"></canvas>
+      <p class="section-desc">填寫現場觀察心得，並票選最喜歡的校園樹木。</p>
+
+      <div class="ws-grid">
+        <form onsubmit="submitWorksheet(event)">
+          <div class="form-group">
+            <label>1. 探險者姓名與班級學號</label>
+            <input type="text" id="ws-student" class="form-control" placeholder="例如：資管二 王禹喬" required />
+          </div>
+          <div class="form-group">
+            <label>2. 你最喜歡哪一棵校園樹木？（計入全校人氣票選）</label>
+            <select id="ws-fav-tree" class="form-control" required></select>
+          </div>
+          <div class="form-group">
+            <label>3. 實地走讀觀察紀錄（樹皮紋路、葉片特徵或樹牌 QR Code 體驗）</label>
+            <textarea id="ws-note" rows="3" class="form-control" placeholder="寫下你在校園裡發現的自然細節..." required></textarea>
+          </div>
+          <div class="form-group">
+            <label>4. 數位身分證與 GPS 尋寶互動教材滿意度評分</label>
+            <div class="stars" id="star-rating">
+              <span class="active" onclick="setRating(1)">★</span>
+              <span class="active" onclick="setRating(2)">★</span>
+              <span class="active" onclick="setRating(3)">★</span>
+              <span class="active" onclick="setRating(4)">★</span>
+              <span class="active" onclick="setRating(5)">★</span>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary" style="width:100%;">✅ 送出數位學習單並保存紀錄</button>
+        </form>
+
+        <div class="worksheet-side-panels">
+          <section class="worksheet-side-panel worksheet-checklist-panel">
+            <h3>探險家自我檢核表</h3>
+            <ul class="worksheet-checklist">
+              <li><span class="worksheet-checklist-mark">[ ]</span><span>瀏覽10大樹木數位身分證認識樹種特徵</span></li>
+              <li><span class="worksheet-checklist-mark">[ ]</span><span>使用GPS 互動尋寶地圖找到校園樹木位置</span></li>
+              <li><span class="worksheet-checklist-mark">[ ]</span><span>完成闖關小遊戲挑戰</span></li>
+              <li><span class="worksheet-checklist-mark">[ ]</span><span>填寫並送出左側的數位學習單</span></li>
+            </ul>
+          </section>
+          <section class="worksheet-side-panel worksheet-reminder-panel">
+            <h3>小提醒</h3>
+            <p><strong>觀察重點提醒：</strong>試著近看樹皮紋路、抬頭找找葉片形狀，或用手機掃描樹牌 QR Code 看看它的小故事。</p>
+            <p><strong>隱私與保存說明：</strong>本學習單填寫送出後將直接加密傳送至管理後台保存，不會公開顯示於網頁上，請放心記錄你的真實心得。</p>
+            <p><strong>評分小指引：</strong>1～5 顆星代表你對這次數位身分證與 GPS 尋寶地圖的整體體驗滿意度。</p>
+          </section>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- 樹木數位身分證 & 趣味小名片 Modal -->
+<div class="modal-backdrop" id="tree-modal" onclick="closeModalOnBg(event)">
+  <div class="modal-box">
+    <div id="tree-modal-forest" class="tree-mini-forest" aria-hidden="true"></div>
+    <button class="modal-close" onclick="closeTreeModal()">✕</button>
+    <div id="modal-content"></div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+  // 10 棵校園代表性樹木資料庫
+  const treesData = [
+    {
+      id: 5, name: "羅漢松", sci: "Delonix regia", category: "flower", image: "羅漢松-Image.jpg", qrCode: "羅漢松QRCode.png",
+      location: "淡江大學淡水校園：東側工學大樓旁綠地與步道周邊", region: null,
+      color: "#fee2e2", accent: "#dc2626",
+      features: "常綠喬木或灌木，樹冠緊密、枝葉濃綠，葉片呈狹長披針形且革質有光澤，常被修剪成端莊的庭園造型。",
+      ecoValue: "樹冠傘狀開展，遮蔭效果極佳，是校園夏季最醒目的生態地標與鳥類棲息點。",
+      funFact: "它的種子成熟時下方會膨大成紫紅色或暗紅色的種托，看起來很像穿著袈裟的羅漢坐在底座上，因此得名。",
+      tagTitle: "校園夏天的熱情紅毯巨星",
+      tagJoke: "別看我夏天花開得像火燒，其實我的葉子超秀氣，風一吹就下起迷你綠雪～",
+      votes: 18
+    },
+    {
+      id: 6, name: "榕樹", sci: "Cinnamomum camphora", category: "native", image: "榕樹-Image.png", qrCode: "榕樹QRCode.png",
+      location: "淡江大學淡水校園：中央偏南側行政大樓與全家周邊", region: null,
+      color: "#ede0d4", accent: "#6f4e37",
+      features: "大型常綠喬木，樹冠開展、遮蔭極佳，枝幹常垂下氣生根並纏繞成支柱根，葉片厚實呈橢圓形、折斷時會流出乳汁。",
+      ecoValue: "台灣重要原生闊葉樹種，能淨化空氣並驅避蚊蟲，提供優良的校園微氣候調節。",
+      funFact: "榕樹的果實其實是包在內部的隱花果，必須靠專屬的榕小蜂鑽進小孔授粉，形成共生關係。",
+      tagTitle: "自帶天然防蚊液的森林系學長",
+      tagJoke: "期末考週想睡覺嗎？撿一片我的落葉搓一搓聞一下，保證瞬間清醒！",
+      votes: 24
+    },
+    {
+      id: 8, name: "苦楝樹", sci: "Terminalia catappa", category: "shade", image: "苦楝樹-Image.jpg", qrCode: "苦楝樹QRCode.png",
+      location: "淡江大學淡水校園：東南側驚聲紀念大樓與廣場周邊", region: null,
+      color: "#fef3c7", accent: "#b45309",
+      features: "落葉喬木，樹皮有縱裂紋，葉片為二至三回羽狀複葉；春季會開出淡紫色的圓錐花序、帶有清香，果實成熟後轉為黃褐色核果。",
+      ecoValue: "耐風耐鹽分且樹蔭濃密，四季色彩變化鮮明，讓校園步道擁有北國般的季節感。",
+      funFact: "台灣民間常說清明前後，開花陣陣而且它的木質與葉片因帶有苦味與成分，傳統上較少被蟲啃食。",
+      tagTitle: "秋冬自帶濾鏡的換裝模特兒",
+      tagJoke: "別懷疑，我不是楓葉！我只是秋冬喜歡穿紅衣拍網美照的大葉欖仁～",
+      votes: 15
+    },
+    {
+      id: 7, name: "木蠟樹", sci: "Ficus microcarpa", category: "native", image: "木蠟樹-Image.jpg", qrCode: "木蠟樹QRCode.png",
+      location: "淡江大學淡水校園：操場跑道與看台周邊", region: null,
+      color: "#e6ddd5", accent: "#5d4037",
+      features: "落葉喬木，葉片呈菱形或卵形、尾端尖細，秋冬之際葉色會由綠轉黃、紅、紫，落葉前景觀層次非常豐富；蒴果成熟裂開後會露出白色蠟質假種皮。",
+      ecoValue: "生命力極強的本土樹種，為白頭翁、綠繡眼與松鼠提供全年穩定的食物來源。",
+      funFact: "烏桕白色的種皮富含油脂，早期常被用來製作蠟燭與肥皂，因此有蠟樹或油子樹的別稱。",
+      tagTitle: "鬍鬚超長的校園老爺爺",
+      tagJoke: "那些垂下來的不是頭髮沒剪，是我的氣生根啦！抓緊地面我就能變成一片小森林。",
+      votes: 12
+    },
+    {
+      id: 10, name: "茄苳樹", sci: "Koelreuteria elegans", category: "native", image: "茄苳樹-Image.jpg", qrCode: "茄苳樹QRCode.png",
+      location: "淡江大學淡水校園：視聽教育館 宮燈教室周邊", region: null,
+      color: "#ffedd5", accent: "#c2410c",
+      features: "大型半落葉至常綠喬木，樹幹粗壯、樹冠濃密，三出複葉的小葉呈卵形或橢圓形，葉脈清晰；夏秋會開黃綠色小花，並結出球形漿果。",
+      ecoValue: "兼具綠葉、黃花、紅果、褐果四色變化，俗稱「四色樹」，極具生態教育價值。",
+      funFact: "茄苳在台灣常被視為長壽老樹與信仰地標，揉碎葉片時有時會帶點特殊氣味，也是許多鳥類愛吃的果樹。",
+      tagTitle: "一年換四套衣服的變色龍",
+      tagJoke: "綠葉、黃花、粉紅燈籠果一次滿足，台灣特有種的時尚就是這麼樸實無華！",
+      votes: 29
+    },
+    {
+      id: 4, name: "柘樹", sci: "Cassia fistula", category: "flower", image: "柘樹-Image.jpg", qrCode: "柘樹QRCode.png",
+      location: "淡江大學淡水校園：覺生紀念圖書館旁植栽區", region: null,
+      color: "#fef9c3", accent: "#ca8a04",
+      features: "落葉灌木或小喬木，與桑科植物親緣相近，枝條常帶刺、樹皮偏灰褐，葉片為卵形至倒卵形，表面粗糙或具光澤，秋季會結出聚花果。",
+      ecoValue: "吸引蜜蜂與蝴蝶訪花授粉，是初夏畢業季校園最具代表性的景觀花樹。",
+      funFact: "柘樹在古代曾是重要的染材與工藝用木，心材可提煉黃色系染料，在一般校園裡比榕樹、樟樹少見許多。",
+      tagTitle: "自帶黃金雨特效的浪漫製造機",
+      tagJoke: "走在我的樹下不用撐傘，因為我只下金黃色的花瓣雨！",
+      votes: 21
+    },
+    {
+      id: 9, name: "鳳凰木", sci: "Terminalia neotaliala", category: "shade", image: "鳳凰木-Image.jpg", qrCode: "鳳凰木QRCode.png",
+      location: "淡江大學淡水校園：商管大樓旁步道與綠地", region: null,
+      color: "#d7ccc8", accent: "#6d4c41",
+      features: "大型落葉喬木，樹冠寬廣呈傘狀、遮蔭範圍大。葉片是細緻的二回羽狀複葉，看起來像羽毛一般輕盈；夏季會開出鮮紅至橘紅色花朵，並長出扁平木質的大莢果。",
+      ecoValue: "落葉細小易清理且抗風性佳，整齊的樹冠線條為校園建築增添清新秩序感。",
+      funFact: "細碎的羽狀小葉落下來，常在樹下鋪出一層細緻地毯；乾燥的大莢果被風吹動或搖晃時，裡面的種子還會發出沙沙聲。",
+      tagTitle: "強迫症最愛的層層小雨傘",
+      tagJoke: "我的樹枝排得比朝會隊伍還整齊，每一層都是剛剛好！",
+      votes: 14
+    },
+    {
+      id: 3, name: "木棉樹", sci: "Bauhinia variegata", category: "flower", image: "木棉樹-Image.jpg", qrCode: "木棉樹QRCode.png",
+      location: "淡江大學淡水校園：商管大樓南側建物旁綠帶", region: null,
+      color: "#fce7f3", accent: "#be185d",
+      features: "大型落葉喬木，主幹直立、側枝常呈輪生狀水平伸展，幼樹樹幹帶有圓錐狀瘤刺；春季常先開花後長葉，花朵碩大呈橙紅或橘黃色。",
+      ecoValue: "花期長且蜜源豐富，能吸引多種蝶類與食蜜鳥類停留。",
+      funFact: "果實成熟裂開後會飛出大量棉絮，看起來像下雪，但棉絮本身沒有纖維紡織價值，反而容易讓過敏族群覺得不舒服。",
+      tagTitle: "晚上會把葉子合起來睡覺的樹",
+      tagJoke: "天黑請閉眼！我的葉子長得像小羊腳印，晚上還會自己對折蓋被子～",
+      votes: 17
+    },
+    {
+      id: 1, name: "樟樹", sci: "Prunus spp.", category: "flower", image: "樟樹-Image.jpg", qrCode: "樟樹QRCode.png",
+      location: "淡江大學淡水校園：文學館與會文館周邊", region: null,
+      color: "#fce7f3", accent: "#be185d",
+      features: "常綠大喬木，樹冠圓整濃密，葉片呈卵形或橢圓形、具三出脈，嫩葉常帶紅褐色；春夏開黃綠色小花，果實為紫黑色小核果。",
+      ecoValue: "花期為校園春季景觀增添柔和色彩，也提供昆蟲訪花的機會。",
+      funFact: "樟樹全身都帶有樟腦香氣，揉碎葉片就能聞到清涼味道，早期台灣樟腦產業興盛時，它更是重要的經濟樹種。",
+      tagTitle: "春日淡粉色的校園來信",
+      tagJoke: "我不是濃妝豔抹派，淡淡粉白就能把春天的氣氛拉滿～",
+      votes: 9
+    },
+    {
+      id: 2, name: "臺灣欒樹", sci: "Prunus campanulata", category: "native", image: "臺灣欒樹-Image.jpg", qrCode: "台灣欒樹QRCode.png",
+      location: "淡江大學淡水校園：宮燈大道與覺軒花園沿線", region: null,
+      color: "#ffe4e6", accent: "#e11d48",
+      features: "台灣特有落葉喬木，樹形優美、適應力強，二回羽狀複葉細緻；秋季開花先黃後轉紅，氣囊狀果實像小燈籠掛滿枝頭，被稱為四色樹。",
+      ecoValue: "冬季重要的蜜源植物，開花時常吸引成群綠繡眼倒掛枝頭吸食花蜜。",
+      funFact: "它的花果顏色會隨時間接力變化，所以同一條大道在秋天常會出現整片漸層色。",
+      tagTitle: "不用飛日本就能看的桃紅小鈴鐺",
+      tagJoke: "每年一二月我先開花再長葉，專門負責幫大家的開學第一週加滿粉紅泡泡！",
+      votes: 26
+    }
+  ];
+
+  // 8 道闖關題庫
+  const quizQuestions = [
+    {
+      tag: "樹種特徵觀察",
+      q: "哪一種校園樹木到了夜晚，形狀像「羊蹄印」的葉片會像書本一樣對折起來睡覺？",
+      options: ["羊蹄甲", "大葉欖仁", "黑板樹", "樟樹"],
+      answer: 0,
+      explain: "羊蹄甲的葉片呈二裂心形酷似羊蹄，且具有明顯的睡眠運動，夜間會對折閉合。",
+      hint: "想想看，哪種樹的葉片前端凹成兩半，形狀像羊的蹄印？"
+    },
+    {
+      tag: "台灣特有種冷知識",
+      q: "被稱為「四色樹」，能在一年間依序展現綠葉、黃花、粉紅燈籠果與褐果的是哪一棵樹？",
+      options: ["鳳凰木", "台灣欒樹", "阿勃勒", "正榕"],
+      answer: 1,
+      explain: "台灣欒樹為台灣特有種，秋季開黃花並結出紅褐色氣囊狀蒴果，色彩層次最豐富。",
+      hint: "這棵台灣特有樹種的名字裡有「台灣」，秋天還會掛上粉紅色的小燈籠。"
+    },
+    {
+      tag: "氣味與原生植物",
+      q: "走在行政大樓左側林蔭道時，揉碎哪一種樹木的葉片會散發清涼的天然防蚊香氣？",
+      options: ["小葉欖仁", "山櫻花", "樟樹", "黑板樹"],
+      answer: 2,
+      explain: "樟樹全株富含樟腦精油，揉碎葉片即可聞到清涼香氣，葉脈具有明顯三出脈特徵。",
+      hint: "找找葉脈有三條主脈、葉片揉一揉會散出樟腦香氣的常綠樹。"
+    },
+    {
+      tag: "果實與傳播方式",
+      q: "果實外層具有輕質纖維，能漂浮在海面上隨洋流旅行傳播的「航海家植物」是誰？",
+      options: ["大葉欖仁", "山櫻花", "台灣欒樹", "正榕"],
+      answer: 0,
+      explain: "大葉欖仁是典型的海漂植物，其果實中果皮富含纖維與空氣，能隨海流漂向遠方。",
+      hint: "答案是一種葉片大而厚實、果實能靠纖維與空氣漂在海上的樹。"
+    },
+    {
+      tag: "生態共生奧秘",
+      q: "生態景觀池畔的「正榕」垂掛許多褐色氣生根，它必須仰賴哪一種昆蟲鑽入果實才能完成授粉？",
+      options: ["蜜蜂", "榕小蜂", "紅姬緣椿象", "獨角仙"],
+      answer: 1,
+      explain: "榕樹與榕小蜂是經典的專性互利共生關係，榕小蜂會進入隱花果內部協助授粉。",
+      hint: "牠的名字就藏在「榕」字裡，是一種體型非常小、會進入隱花果的蜂。"
+    },
+    {
+      tag: "校園歷史小故事",
+      q: "校門口林蔭大道的「黑板樹」之所以得名，是因為過去它的木材曾被用來製作什麼？",
+      options: ["課桌椅", "教室黑板", "講台指揮棒", "書架"],
+      answer: 1,
+      explain: "黑板樹木材輕軟、紋理細緻且易加工，早期常被用來製作學校教室的黑板。",
+      hint: "從樹名和以前教室裡常見的教具聯想，木材做成了哪一種板？"
+    },
+    {
+      tag: "初夏景觀辨識",
+      q: "初夏時節會在圖書館西側花園下起浪漫「黃金雨」，並結出長條黑褐色圓筒莢果的是？",
+      options: ["阿勃勒", "鳳凰木", "樟樹", "羊蹄甲"],
+      answer: 0,
+      explain: "阿勃勒夏季盛開成串金黃色花序，花瓣飄落時宛如黃金雨，果實為長條圓筒莢果。",
+      hint: "留意初夏會垂下一串串鮮黃色花朵、結長條莢果的樹。"
+    },
+    {
+      tag: "GPS 與樹牌互動",
+      q: "在本專案設計中，懸掛於樹幹上的防水趣味小名片主要透過哪項技術連結線上數位身分證？",
+      options: ["藍牙音響廣播", "掃描專屬 QR Code", "紅外線遙控器", "投幣式導覽機"],
+      answer: 1,
+      explain: "透過樹上懸掛的防水小名片與專屬 QR Code，同學用手機一掃即可開啟數位身分證與語音導覽。",
+      hint: "想想手機相機最常掃描的方形黑白圖案，可以快速開啟網頁。"
+    }
+  ];
+
+  // 狀態管理
+  let unlockedIds = new Set([1, 2, 5]);
+  let gpsPosition = null;
+  let campusMap = null;
+  let userMarker = null;
+  let userAccuracyCircle = null;
+  let gpsWatchId = null;
+  let treeMarkerLayer = null;
+  let gpsAccuracy = null;
+  let outsideAreaName = null;
+  let lastReverseGeocodePosition = null;
+  let lastReverseGeocodeAt = 0;
+  let reverseGeocodeController = null;
+  let reverseGeocodeTimer = null;
+  const REVERSE_GEOCODE_MIN_INTERVAL_MS = 10000;
+  const REVERSE_GEOCODE_MIN_MOVE_METERS = 200;
+  const campusBoundary = [
+    [25.17635, 121.44645], [25.17625, 121.44945], [25.17555, 121.45005],
+    [25.17310, 121.44965], [25.17245, 121.44825], [25.17265, 121.44615],
+    [25.17420, 121.44575]
+  ];
+  const campusRegions = [
+    {
+      name: '教學樓', color: '#f4c95d',
+      boundary: [[25.17615, 121.44665], [25.17615, 121.44810], [25.17505, 121.44810], [25.17505, 121.44665]]
+    },
+    {
+      name: '宿舍', color: '#8ecae6',
+      boundary: [[25.17615, 121.44810], [25.17615, 121.44965], [25.17505, 121.44965], [25.17505, 121.44810]]
+    },
+    {
+      name: '宮燈大道', color: '#b7d7a8',
+      boundary: [[25.17465, 121.44655], [25.17465, 121.44775], [25.17325, 121.44775], [25.17325, 121.44655]]
+    },
+    {
+      name: '菸橋', color: '#d8a7ca',
+      boundary: [[25.17500, 121.44775], [25.17500, 121.44840], [25.17415, 121.44840], [25.17415, 121.44775]]
+    },
+    {
+      name: '驚聲大樓', color: '#f0a07b',
+      boundary: [[25.17500, 121.44840], [25.17500, 121.44920], [25.17415, 121.44920], [25.17415, 121.44840]]
+    }
+  ];
+  const campusTreeLocations = [
+    { location: '工學大樓', tree: '羅漢松' },
+    { location: '淡江全家', tree: '榕樹' },
+    { location: '驚聲廣場', tree: '苦楝樹' },
+    { location: '操場', tree: '木蠟樹' },
+    { location: '視教館', tree: '茄苳樹' },
+    { location: '圖書館', tree: '柘樹' },
+    { location: '商管大樓', tree: '鳳凰木' },
+    { location: '商管大樓', tree: '木棉樹' },
+    { location: '文館', tree: '樟樹' },
+    { location: '宮燈大道', tree: '臺灣欒樹' }
+  ];
+  let currentQ = 0;
+  let quizScore = 0;
+  let quizStreak = 0;
+  let answeredCurrent = false;
+  let starRating = 5;
+  let worksheetDone = false;
+
+  function getNavigationUrl(tree) {
+    const destination = tree.location;
+    return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}`;
+  }
+
+  function renderTreeGardenDecor() {
+    const garden = document.getElementById('tree-garden-decor');
+    if (!garden) return;
+    garden.innerHTML = '';
+    const flowerColors = ['#f19ab0', '#f7c85c', '#78b9e5', '#e88ca9', '#ffe08a', '#8dc9ef'];
+    const leafColors = ['#c96e3b', '#d69b45', '#8b9864', '#b75d35', '#7e8b61'];
+
+    for (let i = 0; i < 100; i++) {
+      const flower = document.createElement('span');
+      flower.className = 'garden-flower';
+      flower.textContent = '✿';
+      flower.style.left = `${Math.random() * 98}%`;
+      flower.style.top = `${Math.random() * 98}%`;
+      flower.style.fontSize = `${10 + Math.random() * 12}px`;
+      flower.style.color = flowerColors[i % flowerColors.length];
+      flower.style.opacity = `${0.45 + Math.random() * 0.4}`;
+      flower.style.animationDelay = `${Math.random() * -5}s`;
+      garden.appendChild(flower);
+    }
+
+    for (let i = 0; i < 50; i++) {
+      const leaf = document.createElement('span');
+      leaf.className = 'garden-leaf';
+      leaf.style.left = `${Math.random() * 98}%`;
+      leaf.style.top = `${Math.random() * 98}%`;
+      leaf.style.backgroundColor = leafColors[i % leafColors.length];
+      leaf.style.transform = `rotate(${Math.random() * 360}deg) scale(${0.65 + Math.random() * 0.6})`;
+      garden.appendChild(leaf);
+    }
+  }
+
+  function renderHomeGardenDecor() {
+    const garden = document.getElementById('home-garden-decor');
+    if (!garden) return;
+    garden.innerHTML = '';
+
+    const addFlowers = (count, color) => {
+      for (let i = 0; i < count; i++) {
+        const flower = document.createElement('span');
+        flower.className = 'garden-flower';
+        flower.textContent = '✿';
+        flower.style.left = `${Math.random() * 98}%`;
+        flower.style.top = `${Math.random() * 98}%`;
+        flower.style.fontSize = `${11 + Math.random() * 12}px`;
+        flower.style.color = color;
+        flower.style.opacity = `${0.5 + Math.random() * 0.4}`;
+        flower.style.animationDelay = `${Math.random() * -5}s`;
+        garden.appendChild(flower);
+      }
+    };
+
+    const addLeaves = (count, color) => {
+      for (let i = 0; i < count; i++) {
+        const leaf = document.createElement('span');
+        leaf.className = 'garden-leaf';
+        leaf.style.left = `${Math.random() * 98}%`;
+        leaf.style.top = `${Math.random() * 98}%`;
+        leaf.style.backgroundColor = color;
+        leaf.style.transform = `rotate(${Math.random() * 360}deg) scale(${0.7 + Math.random() * 0.8})`;
+        garden.appendChild(leaf);
+      }
+    };
+
+    addFlowers(30, '#5b91c9');
+    addFlowers(20, '#e78eae');
+    addLeaves(20, '#6f4e37');
+    addLeaves(20, '#c28e5b');
+  }
+
+  function renderPageGardenDecor(page) {
+    const garden = document.getElementById(`${page}-garden-decor`);
+    if (!garden || garden.dataset.generated === 'true') return;
+
+    if (page === 'worksheet') {
+      const drawWorksheetGarden = () => {
+        const bounds = garden.getBoundingClientRect();
+        if (!bounds.width || !bounds.height) return;
+
+        const scale = Math.min(window.devicePixelRatio || 1, 2);
+        garden.width = Math.round(bounds.width * scale);
+        garden.height = Math.round(bounds.height * scale);
+        const context = garden.getContext('2d');
+        if (!context) {
+          console.error('Unable to render worksheet background decorations.');
+          return;
+        }
+        context.scale(scale, scale);
+
+        const symbols = ['✿', '❀', '🌼', '🌸', '🌿', '🍀', '🌱', '🌳', '🌲', '📚', '📖', '☁', '🏫', '🧭', '⭐'];
+        const colors = ['#e783ae', '#f3bb59', '#78b9a2', '#8db7d8', '#bd8bca', '#e58d73'];
+        for (let i = 0; i < 1200; i++) {
+          const size = 8 + Math.random() * 12;
+          context.save();
+          context.globalAlpha = 0.2 + Math.random() * 0.28;
+          context.fillStyle = colors[Math.floor(Math.random() * colors.length)];
+          context.font = `${size}px "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+          context.translate(Math.random() * bounds.width, Math.random() * bounds.height);
+          context.rotate((Math.random() - 0.5) * 0.6);
+          context.fillText(symbols[Math.floor(Math.random() * symbols.length)], 0, 0);
+          context.restore();
+        }
+      };
+
+      garden.dataset.generated = 'true';
+      window.requestAnimationFrame(drawWorksheetGarden);
+      window.addEventListener('resize', drawWorksheetGarden, { passive: true });
+      return;
+    }
+
+    const pageDecor = {
+      map: { flower: 110, grass: 110, tree: 110, opacity: 0.4 },
+      quiz: { flower: 36, grass: 36, tree: 28, book: 26, cloud: 24, school: 18, explore: 18, opacity: 0.62 }
+    }[page];
+    if (!pageDecor) return;
+
+    const icons = {
+      flower: ['✿', '❀', '🌼', '🌸'],
+      grass: ['🌿', '🍀', '🌱', '☘'],
+      tree: ['🌳', '🌲', '🌴'],
+      book: ['📚', '📖'],
+      cloud: ['☁', '☁️'],
+      school: ['🏫', '🎒'],
+      explore: ['🧭', '🔍', '🗺️']
+    };
+    garden.innerHTML = '';
+    garden.style.opacity = pageDecor.opacity;
+
+    Object.keys(pageDecor).filter(kind => kind !== 'opacity').forEach(kind => {
+      for (let i = 0; i < pageDecor[kind]; i++) {
+        const item = document.createElement('span');
+        item.className = 'page-garden-item';
+        item.textContent = icons[kind][Math.floor(Math.random() * icons[kind].length)];
+        item.style.left = `${Math.random() * 98}%`;
+        item.style.top = `${Math.random() * 98}%`;
+        item.style.fontSize = `${9 + Math.random() * (kind === 'tree' ? 13 : 10)}px`;
+        item.style.opacity = `${0.22 + Math.random() * 0.34}`;
+        item.style.animationDelay = `${Math.random() * -8}s`;
+        item.style.animationDuration = `${5 + Math.random() * 6}s`;
+        garden.appendChild(item);
+      }
+    });
+    garden.dataset.generated = 'true';
+  }
+
+  function renderMiniForest() {
+    const treeColors = ['#8b9864', '#a47148', '#c28e5b', '#b75d35', '#7e8b61', '#d69b45', '#7896a8', '#bd7187'];
+    return Array.from({ length: 60 }, (_, index) =>
+      `<span class="mini-tree" style="left:${2 + Math.random() * 94}%;top:${2 + Math.random() * 94}%;--tree-color:${treeColors[index % treeColors.length]};transform:scale(${0.65 + Math.random() * 0.8}) rotate(${Math.random() * 24 - 12}deg);"></span>`
+    ).join('');
+  }
+
+  // 分頁切換
+  function switchTab(tabId) {
+    document.querySelectorAll('.tab-section').forEach(s => s.classList.remove('active'));
+    document.getElementById('tab-' + tabId).classList.add('active');
+    const mainNav = document.getElementById('main-nav');
+    const navHost = tabId === 'home'
+      ? document.querySelector('.hero-banner')
+      : document.querySelector('.nav-container');
+    mainNav.className = tabId === 'home' ? 'hero-nav' : 'section-nav';
+    navHost.appendChild(mainNav);
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tabId));
+    if (tabId === 'home') renderHomeGardenDecor();
+    if (tabId === 'trees') renderTreeGardenDecor();
+    if (tabId === 'map') {
+      renderMap();
+      renderPageGardenDecor('map');
+      if (gpsWatchId === null) useRealGPS();
+    }
+    if (tabId === 'quiz') renderPageGardenDecor('quiz');
+    if (tabId === 'worksheet') {
+      renderPageGardenDecor('worksheet');
+    }
+  }
+
+  // 更新儀表板 KPI
+  function updateDashboard() {
+    const count = unlockedIds.size;
+    const unlocked = document.getElementById('kpi-unlocked');
+    const progress = document.getElementById('home-progress-bar');
+    const score = document.getElementById('kpi-score');
+    const worksheet = document.getElementById('kpi-ws');
+    if (unlocked) unlocked.textContent = `${count} / 10`;
+    if (progress) progress.style.width = `${(count / 10) * 100}%`;
+    if (score) score.textContent = `${quizScore} 分`;
+    if (worksheet) worksheet.textContent = worksheetDone ? '已完成 ✓' : '未填寫';
+  }
+
+  function unlockAllDemo() {
+    treesData.forEach(t => unlockedIds.add(t.id));
+    updateDashboard();
+    renderTreeCards();
+    renderMap();
+  }
+
+  function resetDemo() {
+    unlockedIds = new Set([1]);
+    quizScore = 0;
+    worksheetDone = false;
+    updateDashboard();
+    renderTreeCards();
+    renderMap();
+  }
+
+  // 生成樹木SVG插圖
+  function getTreeSVG(accent) {
+    return `<svg width="90" height="90" viewBox="0 0 100 100">
+      <rect x="44" y="58" width="12" height="28" rx="3" fill="#78350f"/>
+      <circle cx="50" cy="42" r="26" fill="${accent}" opacity="0.85"/>
+      <circle cx="34" cy="48" r="18" fill="${accent}" opacity="0.95"/>
+      <circle cx="66" cy="48" r="18" fill="${accent}" opacity="0.9"/>
+      <circle cx="50" cy="28" r="16" fill="#ffffff" opacity="0.18"/>
+    </svg>`;
+  }
+
+  // 渲染 10 棵樹木卡片
+  function renderTreeCards(filter = 'all') {
+    const grid = document.getElementById('tree-grid');
+    grid.innerHTML = '';
+    const list = filter === 'all' ? treesData : treesData.filter(t => t.category === filter);
+
+    list.forEach(tree => {
+      const isUnlocked = unlockedIds.has(tree.id);
+      const card = document.createElement('div');
+      card.className = 'tree-card';
+      card.innerHTML = `
+        <div>
+          <div class="tree-thumb" style="background:${tree.color};">
+            ${tree.image
+              ? `<img class="tree-thumb-photo" src="${tree.image}" alt="${tree.name}" />`
+              : getTreeSVG(tree.accent)}
+            <span class="status-pill ${isUnlocked ? 'status-unlocked' : 'status-locked'}">
+              ${isUnlocked ? '✓ 已掃碼解鎖' : '🔒 待探索解鎖'}
+            </span>
+          </div>
+          <div class="tree-body">
+            <h3>#${tree.id} ${tree.name}</h3>
+            <div class="tree-sci">${tree.sci}</div>
+            <div class="tree-loc">📍 ${tree.location}</div>
+            <p style="font-size:0.86rem; color:#4b5563;">${tree.features.slice(0, 42)}...</p>
+          </div>
+        </div>
+        <div class="tree-actions">
+          <button class="btn btn-primary" onclick="openTreeModal(${tree.id})">🪪 數位身分證</button>
+          <button class="btn btn-outline" onclick="scanTreeCard(${tree.id})">📲 掃描樹牌</button>
+        </div>
+      `;
+      grid.appendChild(card);
+    });
+  }
+
+  function filterTrees(cat, btn) {
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    renderTreeCards(cat);
+  }
+
+  function scanTreeCard(id) {
+    unlockedIds.add(id);
+    updateDashboard();
+    renderTreeCards();
+    openTreeModal(id, true);
+  }
+
+  // 開啟樹木數位身分證 & 趣味小名片 Modal
+  function openTreeModal(id, justScanned = false) {
+    const tree = treesData.find(t => t.id === id);
+    if (!tree) return;
+    unlockedIds.add(id);
+    updateDashboard();
+    renderTreeCards();
+
+    const modal = document.getElementById('tree-modal');
+    const content = document.getElementById('modal-content');
+    document.getElementById('tree-modal-forest').innerHTML = renderMiniForest();
+    content.innerHTML = `
+      ${justScanned ? '<div style="background:#ede0d4; color:#6f4e37; padding:8px 12px; border-radius:8px; font-weight:700; font-size:0.88rem; margin-bottom:12px;">🎉 成功掃描現場樹牌 QR Code！已將「' + tree.name + '」登錄至你的探險圖鑑。</div>' : ''}
+      <div style="display:flex; align-items:center; gap:14px; border-bottom:1px solid var(--border); padding-bottom:14px;">
+        <div style="background:${tree.color}; border-radius:14px; padding:8px;">${tree.image
+          ? `<img class="tree-modal-photo" src="${tree.image}" alt="${tree.name}" />`
+          : getTreeSVG(tree.accent)}</div>
+        <div>
+          <span style="font-size:0.78rem; background:var(--primary-soft); color:var(--primary); padding:3px 10px; border-radius:999px; font-weight:700;">數位生態身分證 NO.${String(tree.id).padStart(2, '0')}</span>
+          <h2 style="color:var(--primary); margin:4px 0 2px;">${tree.name} <small style="font-size:0.9rem; color:var(--muted); font-style:italic;">${tree.sci}</small></h2>
+          <div style="font-size:0.85rem; color:#374151;">📍 ${tree.location}</div>
+          <div style="font-size:0.78rem; color:var(--muted); margin-top:4px;">座標為校園區域參考值，非單株實測位置。</div>
+          <a href="${getNavigationUrl(tree)}" target="_blank" rel="noopener noreferrer" style="display:inline-block; margin-top:8px; color:#8d6e63; font-size:0.82rem; font-weight:700;">🧭 用 Google 地圖導航至校內地標 ↗</a>
+        </div>
+      </div>
+
+      <div class="id-card-split">
+        <div>
+          <div class="tree-detail-story">
+            <h4 style="color:var(--primary); margin-bottom:8px;">🌿 形態特徵與生態冷知識</h4>
+            <p style="font-size:0.92rem; line-height:1.9; margin-bottom:12px;">${tree.features}</p>
+            <p style="font-size:0.92rem; line-height:1.9;"><strong style="color:#b45309;">你知道嗎？</strong> ${tree.funFact}</p>
+          </div>
+          <button class="btn btn-primary" onclick="speakTreeInfo(${tree.id})">🔊 聆聽 AI 語音生態導覽</button>
+          <button class="btn btn-outline" onclick="window.speechSynthesis && window.speechSynthesis.cancel()">⏹ 停止</button>
+        </div>
+
+        <div class="hang-tag">
+          <div style="font-size:0.75rem; color:#b45309; font-weight:700; margin-bottom:6px;">🪝 樹幹懸掛式防水趣味小名片</div>
+          <div style="font-weight:800; color:#92400e; font-size:1rem; margin-bottom:8px;">「${tree.tagTitle}」</div>
+          <p style="font-size:0.84rem; color:#78350f; background:#fff; padding:10px; border-radius:8px; margin-bottom:10px;">${tree.tagJoke}</p>
+          <div style="width:84px; height:84px; margin:0 auto; border:1.5px dashed #a47148; border-radius:8px; background:#fff; display:flex; align-items:center; justify-content:center; color:#8d6e63; font-size:1.8rem; overflow:hidden;">${tree.qrCode ? `<img src="${tree.qrCode}" alt="${tree.name} QR Code" style="width:100%; height:100%; object-fit:contain;">` : '▦'}</div>
+        </div>
+      </div>
+    `;
+    modal.classList.add('open');
+  }
+
+  function closeTreeModal() {
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+    document.getElementById('tree-modal').classList.remove('open');
+  }
+  function closeModalOnBg(e) {
+    if (e.target.id === 'tree-modal') closeTreeModal();
+  }
+
+  function speakTreeInfo(id) {
+    const tree = treesData.find(t => t.id === id);
+    if (!tree || !('speechSynthesis' in window)) {
+      alert('您的瀏覽器不支援語音合成功能');
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const text = `歡迎來到${tree.location}，你現在看到的是${tree.name}。${tree.features}${tree.funFact}`;
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = 'zh-TW';
+    utter.rate = 1.02;
+    window.speechSynthesis.speak(utter);
+  }
+
+  // GPS 地圖互動
+  function isCoordinatesInPolygon(position, polygon) {
+    let inside = false;
+    for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+      const [latitude, longitude] = polygon[i];
+      const [previousLatitude, previousLongitude] = polygon[j];
+      const crossesLatitude = (latitude > position.latitude) !== (previousLatitude > position.latitude);
+      const crossingLongitude = (previousLongitude - longitude)
+        * (position.latitude - latitude) / (previousLatitude - latitude) + longitude;
+      if (crossesLatitude && position.longitude < crossingLongitude) inside = !inside;
+    }
+    return inside;
+  }
+
+  function getCurrentCampusRegion(position) {
+    return campusRegions.find(region => isCoordinatesInPolygon(position, region.boundary)) || null;
+  }
+
+  function renderRegionList(activeRegion) {
+    const list = document.getElementById('map-region-list');
+    list.replaceChildren();
+    campusTreeLocations.forEach((entry, index) => {
+      const item = document.createElement('div');
+      item.className = 'map-region-item';
+      item.style.borderLeft = `4px solid ${campusRegions[index % campusRegions.length].color}`;
+      item.classList.toggle('active', Boolean(activeRegion && entry.location === activeRegion.name));
+      const name = document.createElement('strong');
+      name.textContent = `${entry.location}${activeRegion && entry.location === activeRegion.name ? '（目前所在）' : ''}`;
+      const trees = document.createElement('span');
+      trees.textContent = `樹木：${entry.tree}`;
+      item.append(name, trees);
+      list.appendChild(item);
+    });
+  }
+
+  function renderTreeRegionMarkers() {
+    if (!treeMarkerLayer) return;
+    treeMarkerLayer.clearLayers();
+    campusRegions.forEach(region => {
+      const trees = treesData.filter(tree => tree.region === region.name);
+      if (!trees.length) return;
+
+      const center = region.boundary.reduce(
+        (total, point) => [total[0] + point[0] / region.boundary.length, total[1] + point[1] / region.boundary.length],
+        [0, 0]
+      );
+      const popup = document.createElement('div');
+      const heading = document.createElement('strong');
+      heading.textContent = region.name;
+      const names = document.createElement('p');
+      names.textContent = `樹木：${trees.map(tree => tree.name).join('、')}`;
+      popup.append(heading, names);
+      L.marker(center, {
+        icon: L.divIcon({ className: '', html: '<span class="tree-region-marker" aria-hidden="true">🌳</span>', iconSize: [28, 28], iconAnchor: [14, 14] })
+      }).addTo(treeMarkerLayer).bindPopup(popup);
+    });
+  }
+
+  function getDistanceInMeters(from, to) {
+    const radians = value => value * Math.PI / 180;
+    const latitudeDelta = radians(to.latitude - from.latitude);
+    const longitudeDelta = radians(to.longitude - from.longitude);
+    const a = Math.sin(latitudeDelta / 2) ** 2
+      + Math.cos(radians(from.latitude)) * Math.cos(radians(to.latitude))
+      * Math.sin(longitudeDelta / 2) ** 2;
+    return 6371000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  function getAdministrativeArea(result) {
+    const address = result.address || {};
+    return address.city_district || address.county_district || address.district
+      || address.suburb || address.borough || address.city
+      || address.town || address.village || address.county || address.state || '附近地區';
+  }
+
+  function updateOutsideLocationDisplay(position, accuracy, isOnCampus) {
+    if (userMarker) {
+      userMarker.setTooltipContent(isOnCampus
+        ? '你在這裡'
+        : `你在這裡・${outsideAreaName || '正在查詢行政區'}`);
+    }
+    updateGpsReadout(position, accuracy);
+  }
+
+  function lookupOutsideArea(position) {
+    if (!gpsPosition || isCoordinatesInPolygon(gpsPosition, campusBoundary) || reverseGeocodeController) return;
+    if (lastReverseGeocodePosition && getDistanceInMeters(lastReverseGeocodePosition, position) < REVERSE_GEOCODE_MIN_MOVE_METERS) return;
+
+    const wait = REVERSE_GEOCODE_MIN_INTERVAL_MS - (Date.now() - lastReverseGeocodeAt);
+    if (wait > 0) {
+      if (reverseGeocodeTimer === null) {
+        reverseGeocodeTimer = window.setTimeout(() => {
+          reverseGeocodeTimer = null;
+          if (gpsPosition) lookupOutsideArea(gpsPosition);
+        }, wait);
+      }
+      outsideAreaName = null;
+      updateOutsideLocationDisplay(gpsPosition, gpsAccuracy, false);
+      return;
+    }
+
+    const queryPosition = { latitude: position.latitude, longitude: position.longitude };
+    lastReverseGeocodePosition = queryPosition;
+    lastReverseGeocodeAt = Date.now();
+    outsideAreaName = null;
+    updateOutsideLocationDisplay(gpsPosition, gpsAccuracy, false);
+
+    const controller = new AbortController();
+    reverseGeocodeController = controller;
+    const query = new URLSearchParams({
+      format: 'jsonv2',
+      lat: String(queryPosition.latitude),
+      lon: String(queryPosition.longitude),
+      zoom: '10',
+      addressdetails: '1',
+      'accept-language': 'zh-TW'
+    });
+    fetch(`https://nominatim.openstreetmap.org/reverse?${query}`, { signal: controller.signal })
+      .then(response => {
+        if (!response.ok) throw new Error(`Reverse geocoding failed: ${response.status}`);
+        return response.json();
+      })
+      .then(result => {
+        if (reverseGeocodeController !== controller) return;
+        if (!gpsPosition || isCoordinatesInPolygon(gpsPosition, campusBoundary)) return;
+        if (getDistanceInMeters(queryPosition, gpsPosition) > REVERSE_GEOCODE_MIN_MOVE_METERS) return;
+        outsideAreaName = getAdministrativeArea(result);
+      })
+      .catch(error => {
+        if (error.name === 'AbortError' || reverseGeocodeController !== controller) return;
+        outsideAreaName = '附近地區（無法取得行政區）';
+      })
+      .finally(() => {
+        if (reverseGeocodeController !== controller) return;
+        reverseGeocodeController = null;
+        if (!gpsPosition || isCoordinatesInPolygon(gpsPosition, campusBoundary)) return;
+        if (getDistanceInMeters(queryPosition, gpsPosition) > REVERSE_GEOCODE_MIN_MOVE_METERS) {
+          outsideAreaName = null;
+          lookupOutsideArea(gpsPosition);
+          return;
+        }
+        updateOutsideLocationDisplay(gpsPosition, gpsAccuracy, false);
+      });
+  }
+
+  function clearOutsideAreaLookup() {
+    if (reverseGeocodeTimer !== null) {
+      window.clearTimeout(reverseGeocodeTimer);
+      reverseGeocodeTimer = null;
+    }
+    if (reverseGeocodeController) {
+      reverseGeocodeController.abort();
+      reverseGeocodeController = null;
+    }
+    lastReverseGeocodePosition = null;
+    outsideAreaName = null;
+  }
+
+  function updateGpsReadout(position, accuracy) {
+    const campus = isCoordinatesInPolygon(position, campusBoundary);
+    const region = campus ? getCurrentCampusRegion(position) : null;
+    const readout = document.getElementById('gps-readout');
+    const locationStatus = campus
+      ? `目前位於淡江校園${region ? `「${region.name}」區域` : '範圍內（尚未劃分區域）'}。`
+      : '你目前不在淡江校園樹木的範圍裡面';
+    const outsideArea = outsideAreaName || '正在查詢行政區';
+    readout.innerHTML = `${locationStatus}${campus ? '' : `<br/><strong>你在這裡・${outsideArea}</strong>`}<br/><strong>${position.latitude.toFixed(6)}° N, ${position.longitude.toFixed(6)}° E</strong><br/><span>定位精度約 ${Math.round(accuracy)} 公尺；位置會隨 GPS 更新。</span>`;
+    document.getElementById('radar-alert').textContent = campus
+      ? `📍 目前位置：${region ? region.name : '校園範圍內，未劃分區域'}`
+      : `📍 你在這裡・${outsideArea}`;
+    renderRegionList(region);
+  }
+
+  function initCampusMap() {
+    if (campusMap) return true;
+    if (!window.L) {
+      document.getElementById('gps-readout').textContent = '互動地圖載入失敗，請確認網路連線後重新整理頁面。';
+      return false;
+    }
+
+    campusMap = L.map('map-canvas', { zoomControl: true }).setView([25.17475, 121.44815], 17);
+    treeMarkerLayer = L.layerGroup().addTo(campusMap);
+    const satelliteLayer = L.tileLayer(
+      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      { maxZoom: 19, attribution: 'Tiles &copy; Esri, Maxar, Earthstar Geographics' }
+    ).addTo(campusMap);
+    satelliteLayer.on('tileerror', () => {
+      document.getElementById('radar-alert').textContent = '衛星底圖載入失敗，請確認網路連線；定位仍可使用。';
+    });
+
+    L.polygon(campusBoundary, {
+      color: '#ffffff', weight: 3, dashArray: '7 6', fillColor: '#ffffff', fillOpacity: 0.06
+    }).addTo(campusMap).bindTooltip('淡江校園範圍（初步設定）');
+    campusRegions.forEach(region => {
+      L.polygon(region.boundary, {
+        color: region.color, weight: 2, fillColor: region.color, fillOpacity: 0.16
+      }).addTo(campusMap).bindTooltip(region.name, { permanent: true, direction: 'center', className: 'map-region-tooltip' });
+    });
+
+    renderRegionList(null);
+    window.setTimeout(() => campusMap.invalidateSize(), 0);
+    return true;
+  }
+
+  function renderMap() {
+    if (!campusMap && !document.getElementById('tab-map').classList.contains('active')) {
+      renderRegionList(null);
+      return;
+    }
+    if (!initCampusMap()) return;
+    const region = gpsPosition && isCoordinatesInPolygon(gpsPosition, campusBoundary)
+      ? getCurrentCampusRegion(gpsPosition)
+      : null;
+    renderRegionList(region);
+    renderTreeRegionMarkers();
+    window.setTimeout(() => campusMap.invalidateSize(), 0);
+  }
+
+  function useRealGPS() {
+    if (gpsWatchId !== null) {
+      navigator.geolocation.clearWatch(gpsWatchId);
+      gpsWatchId = null;
+      document.getElementById('btn-gps-watch').textContent = '📡 啟動即時定位';
+      document.getElementById('radar-alert').textContent = '即時定位已停止。';
+      return;
+    }
+    if (!navigator.geolocation) {
+      document.getElementById('gps-readout').textContent = '此瀏覽器不支援 GPS 定位。';
+      return;
+    }
+    if (!initCampusMap()) return;
+
+    document.getElementById('btn-gps-watch').textContent = '⏹ 停止即時定位';
+    document.getElementById('gps-readout').textContent = '正在取得裝置位置，請確認已允許此網頁使用定位。';
+    gpsWatchId = navigator.geolocation.watchPosition(
+      position => {
+        gpsPosition = {
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude
+        };
+        gpsAccuracy = position.coords.accuracy;
+        const isOnCampus = isCoordinatesInPolygon(gpsPosition, campusBoundary);
+        if (isOnCampus) clearOutsideAreaLookup();
+        const latLng = [gpsPosition.latitude, gpsPosition.longitude];
+        if (!userMarker) {
+          userMarker = L.marker(latLng, {
+            icon: L.divIcon({ className: '', html: '<div class="gps-user-icon"></div>', iconSize: [22, 22], iconAnchor: [11, 11] }),
+            title: '目前位置'
+          }).addTo(campusMap).bindTooltip(isOnCampus ? '你在這裡' : `你在這裡・${outsideAreaName || '正在查詢行政區'}`, { permanent: true, direction: 'top', offset: [0, -10] });
+          userAccuracyCircle = L.circle(latLng, {
+            radius: position.coords.accuracy,
+            color: '#1677ff',
+            weight: 1,
+            fillColor: '#1677ff',
+            fillOpacity: 0.12
+          }).addTo(campusMap);
+        } else {
+          userMarker.setLatLng(latLng);
+          userAccuracyCircle.setLatLng(latLng).setRadius(position.coords.accuracy);
+        }
+        campusMap.panTo(latLng, { animate: true });
+        updateOutsideLocationDisplay(gpsPosition, position.coords.accuracy, isOnCampus);
+        if (!isOnCampus) lookupOutsideArea(gpsPosition);
+      },
+      error => {
+        const messages = {
+          1: '定位權限遭拒，請在瀏覽器設定中允許此網頁讀取位置。',
+          2: '目前無法取得裝置位置，請確認 GPS 或網路定位已開啟。',
+          3: '定位逾時，正在等待下一次定位更新。'
+        };
+        document.getElementById('gps-readout').textContent = messages[error.code] || '定位失敗，請稍後再試。';
+        if (error.code === 1) {
+          navigator.geolocation.clearWatch(gpsWatchId);
+          gpsWatchId = null;
+          document.getElementById('btn-gps-watch').textContent = '📡 啟動即時定位';
+        }
+      },
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 3000 }
+    );
+  }
+
+  // 闖關小遊戲邏輯
+  function renderQuiz() {
+    const qObj = quizQuestions[currentQ];
+    answeredCurrent = false;
+    document.getElementById('quiz-progress').textContent = `第 ${currentQ + 1} / ${quizQuestions.length} 題`;
+    document.getElementById('quiz-tag').textContent = qObj.tag;
+    document.getElementById('quiz-question').textContent = qObj.q;
+    document.getElementById('quiz-hint').textContent = qObj.hint;
+    document.getElementById('quiz-feedback').style.display = 'none';
+    document.getElementById('btn-next-q').style.display = 'none';
+
+    const optContainer = document.getElementById('quiz-options');
+    optContainer.innerHTML = qObj.options.map((opt, idx) => `
+      <button class="option-btn" onclick="selectAnswer(${idx}, this)">${String.fromCharCode(65 + idx)}. ${opt}</button>
+    `).join('');
+  }
+
+  function selectAnswer(idx, btnEl) {
+    if (answeredCurrent) return;
+    answeredCurrent = true;
+    const qObj = quizQuestions[currentQ];
+    const buttons = document.querySelectorAll('.option-btn');
+    const fb = document.getElementById('quiz-feedback');
+
+    if (idx === qObj.answer) {
+      btnEl.classList.add('correct');
+      quizStreak++;
+      const bonus = quizStreak >= 2 ? 5 : 0;
+      quizScore += 10 + bonus;
+      fb.style.background = '#ede0d4';
+      fb.style.color = '#5d4037';
+      fb.innerHTML = `✅ <strong>答對了！</strong>（+${10 + bonus} 分）${qObj.explain}`;
+    } else {
+      btnEl.classList.add('wrong');
+      buttons[qObj.answer].classList.add('correct');
+      quizStreak = 0;
+      fb.style.background = '#fee2e2';
+      fb.style.color = '#7f1d1d';
+      fb.innerHTML = `❌ <strong>再接再厲！</strong>${qObj.explain}`;
+    }
+
+    fb.style.display = 'block';
+    const nextBtn = document.getElementById('btn-next-q');
+    nextBtn.style.display = 'inline-flex';
+    nextBtn.textContent = currentQ === quizQuestions.length - 1 ? '領取探險家認證證書 🏆' : '下一題 ➔';
+    updateDashboard();
+  }
+
+  function nextQuestion() {
+    if (currentQ < quizQuestions.length - 1) {
+      currentQ++;
+      renderQuiz();
+    } else {
+      document.getElementById('quiz-columns').style.display = 'none';
+      document.getElementById('quiz-result-area').style.display = 'block';
+      document.getElementById('cert-score-summary').textContent = `闖關總積分：${quizScore} 分 ｜ 最高解鎖進度：${unlockedIds.size} / 10 棵樹木`;
+    }
+  }
+
+  function updateCertName() {
+    const val = document.getElementById('cert-name-input').value.trim();
+    document.getElementById('cert-display-name').textContent = val ? `${val} 同學` : '王禹喬 同學';
+  }
+
+  function restartQuiz() {
+    currentQ = 0;
+    quizScore = 0;
+    quizStreak = 0;
+    document.getElementById('quiz-result-area').style.display = 'none';
+    document.getElementById('quiz-columns').style.display = 'grid';
+    updateDashboard();
+    renderQuiz();
+  }
+
+  // 數位學習單
+  function initWorksheet() {
+    const sel = document.getElementById('ws-fav-tree');
+    sel.innerHTML = treesData.map(t => `<option value="${t.id}">#${t.id} ${t.name}（${t.location}）</option>`).join('');
+  }
+
+  function setRating(n) {
+    starRating = n;
+    document.querySelectorAll('#star-rating span').forEach((s, i) => {
+      s.classList.toggle('active', i < n);
+    });
+  }
+
+  async function submitWorksheet(e) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const student = document.getElementById('ws-student').value.trim();
+    const treeSelect = document.getElementById('ws-fav-tree');
+    const treeId = Number(treeSelect.value);
+    const note = document.getElementById('ws-note').value.trim();
+    const tree = treesData.find(t => t.id === treeId);
+    if (!tree) {
+      alert('請選擇有效的校園樹木後再送出。');
+      return;
+    }
+
+    const selectedTreeText = treeSelect.options[treeSelect.selectedIndex].textContent.replace(/^#\d+\s*/, '');
+    const formData = new FormData();
+    formData.append('entry.970926993', student);
+    formData.append('entry.1536283179', selectedTreeText);
+    formData.append('entry.1128918223', note);
+    formData.append('entry.108524509', String(starRating));
+
+    try {
+      await fetch('https://docs.google.com/forms/d/e/1FAIpQLScFCcyR6VkBOhRRAYfJvtqIvR45tCAlf5xKIalom6WDXpQpAg/formResponse', {
+        method: 'POST',
+        mode: 'no-cors',
+        body: formData
+      });
+    } catch (error) {
+      console.error('Unable to submit worksheet to Google Forms.', error);
+      alert('送出失敗，請檢查網路連線後再試。');
+      return;
+    }
+
+    form.reset();
+    worksheetDone = true;
+    updateDashboard();
+    alert('已成功送出並保存至後台');
+  }
+
+  // 初始化
+  renderHomeGardenDecor();
+  renderTreeCards();
+  renderMap();
+  renderPageGardenDecor('map');
+  renderPageGardenDecor('quiz');
+  renderQuiz();
+  initWorksheet();
+  updateDashboard();
+</script>
+</body>
+</html>
